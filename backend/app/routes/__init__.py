@@ -1,0 +1,13 @@
+from app.routes.admin import admin_bp
+from app.routes.auth import auth_bp
+from app.routes.customer import customer_bp
+from app.routes.manager import manager_bp
+from app.routes.owner import owner_bp
+
+__all__ = [
+    "auth_bp",
+    "admin_bp",
+    "owner_bp",
+    "manager_bp",
+    "customer_bp",
+]

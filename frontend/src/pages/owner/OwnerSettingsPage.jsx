@@ -1,0 +1,290 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Copy, KeyRound, QrCode, Save, Store } from 'lucide-react'
+import toast from 'react-hot-toast'
+import { Link } from 'react-router-dom'
+import { ownerApi } from '../../api'
+import { Button, ErrorState, Input, Select, Skeleton, Textarea } from '../../components'
+import { useDocumentTitle } from '../../hooks/useDocumentTitle'
+import { useAuthStore } from '../../store/authStore'
+import { parseApiError } from '../../utils/apiErrors'
+
+const CURRENCY_OPTIONS = ['INR', 'USD', 'EUR', 'GBP', 'AUD', 'CAD', 'SGD']
+
+export function OwnerSettingsPage() {
+  useDocumentTitle('Cafe Settings')
+  const updateCafeStore = useAuthStore((s) => s.updateCafe)
+
+  const [cafe, setCafe] = useState(null)
+  const [form, setForm] = useState({
+    name: '',
+    slug: '',
+    owner_name: '',
+    phone: '',
+    email: '',
+    address: '',
+    currency: 'INR',
+    tax_percent: '5.00',
+    is_active: true,
+  })
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [formError, setFormError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState({})
+  const [qrTable, setQrTable] = useState('1')
+
+  const loadCafe = useCallback(async () => {
+    setLoading(true)
+    setError('')
+    try {
+      const res = await ownerApi.getCafe()
+      const c = res.cafe
+      setCafe(c)
+      updateCafeStore(c)
+      setForm({
+        name: c.name || '',
+        slug: c.slug || '',
+        owner_name: c.owner_name || '',
+        phone: c.phone || '',
+        email: c.email || '',
+        address: c.address || '',
+        currency: c.currency || 'INR',
+        tax_percent: c.tax_percent != null ? String(c.tax_percent) : '0',
+        is_active: Boolean(c.is_active),
+      })
+    } catch (err) {
+      setError(parseApiError(err, 'Failed to load cafe settings').message)
+    } finally {
+      setLoading(false)
+    }
+  }, [updateCafeStore])
+
+  useEffect(() => {
+    let active = true
+    Promise.resolve().then(() => {
+      if (active) loadCafe()
+    })
+    return () => {
+      active = false
+    }
+  }, [loadCafe])
+
+  const handleSave = async (e) => {
+    e.preventDefault()
+    setFormError('')
+    const nextErrors = {}
+    if (!form.name.trim()) nextErrors.name = 'Cafe name is required'
+    if (!form.slug.trim()) nextErrors.slug = 'Slug is required'
+    if (!form.owner_name.trim()) nextErrors.owner_name = 'Owner name is required'
+    const taxVal = Number(form.tax_percent)
+    if (Number.isNaN(taxVal) || taxVal < 0 || taxVal > 100) {
+      nextErrors.tax_percent = 'Tax percent must be between 0 and 100'
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors)
+      return
+    }
+
+    setFieldErrors({})
+    setSaving(true)
+
+    try {
+      const res = await ownerApi.updateCafe({
+        name: form.name.trim(),
+        slug: form.slug.trim(),
+        owner_name: form.owner_name.trim(),
+        phone: form.phone.trim() || null,
+        email: form.email.trim() || null,
+        address: form.address.trim() || null,
+        currency: form.currency,
+        tax_percent: taxVal,
+        is_active: Boolean(form.is_active),
+      })
+      setCafe(res.cafe)
+      updateCafeStore(res.cafe)
+      toast.success('Cafe settings updated')
+    } catch (err) {
+      const parsed = parseApiError(err, 'Failed to save cafe settings')
+      setFormError(parsed.message)
+      setFieldErrors(parsed.fieldErrors)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const qrUrl = cafe
+    ? `${window.location.origin}/c/${cafe.cafe_id}/menu${qrTable.trim() ? `?table=${encodeURIComponent(qrTable.trim())}` : ''}`
+    : ''
+
+  const handleCopyQr = async () => {
+    try {
+      await navigator.clipboard.writeText(qrUrl)
+      toast.success('QR menu link copied')
+    } catch {
+      toast.error('Unable to copy link')
+    }
+  }
+
+  return (
+    <div className="space-y-6 max-w-3xl">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">Cafe Settings</h1>
+        <p className="text-sm text-[#6d472c] dark:text-[#d6c2b0]">
+          Configure cafe profile, currency, tax percentage, and table QR menu links.
+        </p>
+      </div>
+
+      {loading ? (
+        <Skeleton className="h-80 w-full rounded-2xl" />
+      ) : error ? (
+        <ErrorState title="Could not load settings" message={error} onRetry={loadCafe} />
+      ) : (
+        <>
+          <form
+            onSubmit={handleSave}
+            className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-5 sm:p-6 space-y-4 shadow-xs"
+            noValidate
+          >
+            <div className="flex items-center gap-2 pb-1">
+              <Store className="h-5 w-5 text-[#9c4a11]" />
+              <h2 className="text-lg font-bold">Profile & Tax Configuration</h2>
+            </div>
+
+            {formError && (
+              <p className="text-xs font-semibold text-[#b91c1c]" role="alert">
+                {formError}
+              </p>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Input
+                label="Cafe Name"
+                value={form.name}
+                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                error={fieldErrors.name}
+                required
+              />
+              <Input
+                label="URL Slug"
+                value={form.slug}
+                onChange={(e) => setForm((f) => ({ ...f, slug: e.target.value }))}
+                error={fieldErrors.slug}
+                required
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <Input
+                label="Owner Name"
+                value={form.owner_name}
+                onChange={(e) => setForm((f) => ({ ...f, owner_name: e.target.value }))}
+                error={fieldErrors.owner_name}
+                required
+              />
+              <Input
+                label="Phone"
+                value={form.phone}
+                onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
+                error={fieldErrors.phone}
+              />
+              <Input
+                label="Contact Email"
+                type="email"
+                value={form.email}
+                onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+                error={fieldErrors.email}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Select
+                label="Currency"
+                value={form.currency}
+                onChange={(e) => setForm((f) => ({ ...f, currency: e.target.value }))}
+                error={fieldErrors.currency}
+              >
+                {CURRENCY_OPTIONS.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </Select>
+              <Input
+                label="Tax Percent (%)"
+                type="number"
+                step="0.01"
+                min="0"
+                max="100"
+                value={form.tax_percent}
+                onChange={(e) => setForm((f) => ({ ...f, tax_percent: e.target.value }))}
+                error={fieldErrors.tax_percent}
+              />
+            </div>
+
+            <Textarea
+              label="Address"
+              rows={2}
+              value={form.address}
+              onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
+              error={fieldErrors.address}
+            />
+
+            <label className="flex items-center gap-2 text-sm font-semibold cursor-pointer">
+              <input
+                type="checkbox"
+                checked={form.is_active}
+                onChange={(e) => setForm((f) => ({ ...f, is_active: e.target.checked }))}
+                className="h-4 w-4 accent-[#9c4a11]"
+              />
+              Cafe is active (unchecking hides the cafe from customers and blocks portal login)
+            </label>
+
+            <div className="flex justify-end pt-2">
+              <Button type="submit" loading={saving} leftIcon={<Save className="h-4 w-4" />}>
+                Save Cafe Settings
+              </Button>
+            </div>
+          </form>
+
+          <section className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-5 space-y-3 shadow-xs">
+            <div className="flex items-center gap-2">
+              <QrCode className="h-5 w-5 text-[#9c4a11]" />
+              <h2 className="text-lg font-bold">Customer Table QR Link Builder</h2>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-3 items-end">
+              <Input
+                label="Table Number"
+                value={qrTable}
+                onChange={(e) => setQrTable(e.target.value)}
+                containerClassName="sm:w-36"
+              />
+              <Input
+                label="Generated Customer URL"
+                value={qrUrl}
+                readOnly
+                containerClassName="flex-1"
+              />
+              <Button onClick={handleCopyQr} leftIcon={<Copy className="h-4 w-4" />}>
+                Copy
+              </Button>
+            </div>
+          </section>
+        </>
+      )}
+
+      <section className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-5 flex items-center justify-between gap-4 shadow-xs">
+        <div>
+          <h2 className="font-bold text-base">Account Password</h2>
+          <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">
+            Change your owner login password.
+          </p>
+        </div>
+        <Link to="/change-password">
+          <Button variant="outline" leftIcon={<KeyRound className="h-4 w-4" />}>
+            Change Password
+          </Button>
+        </Link>
+      </section>
+    </div>
+  )
+}

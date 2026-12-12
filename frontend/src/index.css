@@ -1,0 +1,92 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* Warm coffee browns & oat cream palette (hex for broad browser & html2canvas compatibility) */
+  --color-cream-50: #fcf9f4;
+  --color-cream-100: #f6efe4;
+  --color-cream-200: #ebdcca;
+  --color-cream-300: #dbc2a3;
+  --color-espresso-50: #f7f3f0;
+  --color-espresso-100: #ebe1d8;
+  --color-espresso-200: #d6c2b0;
+  --color-espresso-300: #bc9e82;
+  --color-espresso-400: #9f7958;
+  --color-espresso-500: #845a3a;
+  --color-espresso-600: #6d472c;
+  --color-espresso-700: #553520;
+  --color-espresso-800: #3d2415;
+  --color-espresso-900: #27160c;
+  --color-espresso-950: #170d07;
+  --color-roast-500: #b85d19;
+  --color-roast-600: #9c4a11;
+  --color-roast-700: #7c390d;
+
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: "Georgia", "Cambria", "Times New Roman", serif;
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+    --surface-bg: #fcf9f4;
+    --surface-card: #ffffff;
+    --surface-muted: #f6efe4;
+    --surface-border: #e5d5c1;
+    --text-primary: #27160c;
+    --text-secondary: #6d472c;
+  }
+
+  .dark {
+    color-scheme: dark;
+    --surface-bg: #16100c;
+    --surface-card: #221913;
+    --surface-muted: #2d2119;
+    --surface-border: #433227;
+    --text-primary: #f6efe4;
+    --text-secondary: #d6c2b0;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--surface-bg);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  a[href],
+  select:not(:disabled),
+  input:not(:disabled),
+  textarea:not(:disabled) {
+    transition: all 0.15s ease;
+  }
+
+  *:focus-visible {
+    outline: 2px solid #b85d19;
+    outline-offset: 2px;
+  }
+}
+
+/* Printable bill styling */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-container {
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+}
