@@ -36,4 +36,10 @@ export const authApi = {
     const { data } = await apiClient.post('/auth/refresh', {})
     return data
   },
+
+  /** GET /auth/announcements */
+  async getAnnouncements() {
+    const { data } = await apiClient.get('/auth/announcements')
+    return data
+  },
 }

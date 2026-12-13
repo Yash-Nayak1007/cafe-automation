@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react'
-import { ArrowLeft, Receipt, RefreshCw, XCircle } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { ArrowLeft, CreditCard, Receipt, RefreshCw, XCircle } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { Link, useOutletContext, useParams } from 'react-router-dom'
 import { customerApi } from '../../api'
@@ -13,6 +13,7 @@ import {
 } from '../../components'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { usePolling } from '../../hooks/usePolling'
+import { paymentService } from '../../services/paymentService'
 import { useCartStore } from '../../store/cartStore'
 import { parseApiError } from '../../utils/apiErrors'
 import { formatCurrency, formatDateTime, formatTime } from '../../utils/formatters'
@@ -39,6 +40,18 @@ export function OrderTrackingPage() {
   const [error, setError] = useState('')
   const [cancelOpen, setCancelOpen] = useState(false)
   const [cancelling, setCancelling] = useState(false)
+  const [gatewayStatus, setGatewayStatus] = useState(null)
+  const [payingOnline, setPayingOnline] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    paymentService.getGatewayStatus().then((status) => {
+      if (active) setGatewayStatus(status)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
 
   const isTerminal =
     order?.status === 'served' || order?.status === 'cancelled'
@@ -74,6 +87,30 @@ export function OrderTrackingPage() {
       await fetchOrder()
     } finally {
       setCancelling(false)
+    }
+  }
+
+  const handlePayOnline = async () => {
+    if (!order) return
+    setPayingOnline(true)
+    const result = await paymentService.initiateRazorpayPayment({
+      cafeId,
+      order,
+      cafe,
+    })
+    setPayingOnline(false)
+
+    if (result.status === 'paid') {
+      if (result.order) setOrder(result.order)
+      else await fetchOrder()
+      toast.success('Payment verified!')
+    } else if (result.status === 'failed') {
+      if (result.order) setOrder(result.order)
+      toast.error(result.reason || 'Payment failed')
+    } else if (result.status === 'cancelled_by_user') {
+      toast('Payment cancelled')
+    } else if (result.reason) {
+      toast.error(result.reason)
     }
   }
 
@@ -138,6 +175,9 @@ export function OrderTrackingPage() {
                 {statusMeta.label}
               </Badge>
               <Badge tone={payMeta.tone}>{payMeta.label}</Badge>
+              {order.razorpay_payment_id && (
+                <Badge tone="info">RZP: {order.razorpay_payment_id}</Badge>
+              )}
             </div>
             <p className="mt-1 text-xs text-[#6d472c] dark:text-[#d6c2b0]">
               Placed {formatDateTime(order.created_at)}
@@ -146,6 +186,20 @@ export function OrderTrackingPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {order.payment_status !== 'paid' &&
+              order.status !== 'cancelled' &&
+              gatewayStatus?.live_checkout_ready && (
+                <Button
+                  size="sm"
+                  loading={payingOnline}
+                  onClick={handlePayOnline}
+                  leftIcon={<CreditCard className="h-4 w-4" />}
+                >
+                  {order.payment_status === 'failed'
+                    ? 'Retry Online Payment'
+                    : `Pay Now (${formatCurrency(order.total, currency)})`}
+                </Button>
+              )}
             <Link to={`/c/${cafeId}/orders/${order.order_id}/bill`}>
               <Button variant="secondary" size="sm" leftIcon={<Receipt className="h-4 w-4" />}>
                 View Bill / PDF

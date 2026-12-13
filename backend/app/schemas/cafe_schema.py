@@ -8,9 +8,12 @@ class CafeUpdateSchema(Schema):
     phone = fields.String(allow_none=True, validate=validate.Length(max=30))
     email = fields.Email(allow_none=True, validate=validate.Length(max=255))
     address = fields.String(allow_none=True)
+    cuisine = fields.String(allow_none=True, validate=validate.Length(max=120))
+    logo_url = fields.String(allow_none=True, validate=validate.Length(max=500))
     currency = fields.String(validate=validate.Length(min=1, max=10))
     tax_percent = fields.Decimal(as_string=False, places=2)
     is_active = fields.Boolean()
+    is_open = fields.Boolean()
 
     @validates_schema
     def validate_tax_percent(self, data, **kwargs):

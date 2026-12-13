@@ -1,10 +1,11 @@
-from flask import Blueprint, g, request
+from flask import Blueprint, current_app, g, request
 from sqlalchemy import func, or_
 from sqlalchemy.orm import joinedload
 
 from app.extensions import db
 from app.models.addon import Addon, AddonGroup
 from app.models.cafe import Cafe
+from app.models.cafe_table import CafeTable
 from app.models.category import Category
 from app.models.menu_item import MenuItem
 from app.models.order import Order, OrderItem
@@ -17,6 +18,11 @@ from app.routes.auth import (
     register_cafe_owner_handler,
 )
 from app.schemas.cafe_schema import CafeUpdateSchema
+from app.schemas.table_schema import (
+    CafeTableBulkCreateSchema,
+    CafeTableCreateSchema,
+    CafeTableUpdateSchema,
+)
 from app.schemas.menu_schema import (
     AddonCreateSchema,
     AddonGroupCreateSchema,
@@ -53,6 +59,7 @@ from app.services.menu_service import (
     replace_item_variants,
 )
 from app.services.order_service import cancel_order, get_cafe_order, transition_order_status
+from app.services.subscription_service import check_cafe_plan_limit, check_cafe_write_allowed
 from app.utils.decorators import role_required
 from app.utils.error_handlers import BadRequestError, ConflictError, NotFoundError
 from app.utils.helpers import (
@@ -85,6 +92,9 @@ item_addon_groups_attach_schema = ItemAddonGroupsAttachSchema()
 admin_order_update_schema = AdminOrderUpdateSchema()
 order_status_update_schema = OrderStatusUpdateSchema()
 order_payment_update_schema = OrderPaymentUpdateSchema()
+cafe_table_create_schema = CafeTableCreateSchema()
+cafe_table_update_schema = CafeTableUpdateSchema()
+cafe_table_bulk_create_schema = CafeTableBulkCreateSchema()
 
 
 # ---------------------------------------------------------------------------
@@ -109,7 +119,19 @@ def update_cafe_handler():
             raise ConflictError(f"Cafe slug '{normalized_slug}' is already taken")
         cafe.slug = normalized_slug
 
-    for field in ("name", "owner_name", "phone", "email", "address", "currency", "tax_percent", "is_active"):
+    for field in (
+        "name",
+        "owner_name",
+        "phone",
+        "email",
+        "address",
+        "cuisine",
+        "logo_url",
+        "currency",
+        "tax_percent",
+        "is_active",
+        "is_open",
+    ):
         if field in payload:
             setattr(cafe, field, payload[field])
 
@@ -150,6 +172,7 @@ def list_users_handler():
 
 @role_required("owner")
 def create_user_handler():
+    check_cafe_plan_limit(g.current_cafe_id, "staff")
     payload = user_create_schema.load(get_json_body())
 
     if User.query.filter_by(email=payload["email"]).first() is not None:
@@ -256,6 +279,7 @@ def list_categories_handler():
 
 @role_required("owner", "manager")
 def create_category_handler():
+    check_cafe_write_allowed(g.current_cafe_id)
     payload = category_create_schema.load(get_json_body())
     ensure_unique_category_name(g.current_cafe_id, payload["name"])
 
@@ -375,6 +399,7 @@ def list_menu_items_handler():
 
 @role_required("owner", "manager")
 def create_menu_item_handler():
+    check_cafe_plan_limit(g.current_cafe_id, "menu_items")
     payload = menu_item_create_schema.load(get_json_body())
     get_cafe_category(g.current_cafe_id, payload["category_id"])
     ensure_unique_menu_item_name(g.current_cafe_id, payload["name"])
@@ -415,6 +440,7 @@ def get_menu_item_handler(item_id: int):
 
 @role_required("owner", "manager")
 def update_menu_item_handler(item_id: int):
+    check_cafe_write_allowed(g.current_cafe_id)
     payload = menu_item_update_schema.load(get_json_body())
     item = get_cafe_menu_item(g.current_cafe_id, item_id, include_relations=True)
 
@@ -818,6 +844,124 @@ def cancel_order_handler(order_id: int):
 
 
 # ---------------------------------------------------------------------------
+# Cafe Tables & QR Codes
+# ---------------------------------------------------------------------------
+def _frontend_base_url() -> str:
+    return (current_app.config.get("FRONTEND_URL") or "http://localhost:5173").rstrip("/")
+
+
+@role_required("owner", "manager", "staff")
+def list_tables_handler():
+    is_active_filter = parse_optional_bool(request.args.get("is_active"), "is_active")
+    query = CafeTable.query.filter_by(cafe_id=g.current_cafe_id)
+    if is_active_filter is not None:
+        query = query.filter(CafeTable.is_active.is_(is_active_filter))
+    tables = query.order_by(CafeTable.table_id.asc()).all()
+    frontend_url = _frontend_base_url()
+    return {
+        "tables": [t.to_dict(frontend_url) for t in tables],
+        "frontend_url": frontend_url,
+        "total": len(tables),
+    }, 200
+
+
+@role_required("owner", "manager")
+def create_table_handler():
+    check_cafe_write_allowed(g.current_cafe_id)
+    payload = cafe_table_create_schema.load(get_json_body())
+    existing = CafeTable.query.filter_by(
+        cafe_id=g.current_cafe_id, table_no=payload["table_no"]
+    ).first()
+    if existing is not None:
+        raise ConflictError(f"Table '{payload['table_no']}' already exists")
+
+    table = CafeTable(
+        cafe_id=g.current_cafe_id,
+        table_no=payload["table_no"],
+        label=payload.get("label"),
+        capacity=payload.get("capacity"),
+        is_active=payload.get("is_active", True),
+    )
+    db.session.add(table)
+    db.session.commit()
+    return {"table": table.to_dict(_frontend_base_url())}, 201
+
+
+@role_required("owner", "manager")
+def bulk_create_tables_handler():
+    check_cafe_write_allowed(g.current_cafe_id)
+    payload = cafe_table_bulk_create_schema.load(get_json_body())
+    start_no = payload["start_no"]
+    end_no = payload["end_no"]
+    prefix = payload.get("prefix") or ""
+    capacity = payload.get("capacity")
+
+    existing_rows = CafeTable.query.filter_by(cafe_id=g.current_cafe_id).all()
+    existing_nos = {row.table_no for row in existing_rows}
+
+    created = []
+    skipped = []
+    for num in range(start_no, end_no + 1):
+        table_no = f"{prefix}{num}"
+        if table_no in existing_nos:
+            skipped.append(table_no)
+            continue
+        table = CafeTable(
+            cafe_id=g.current_cafe_id,
+            table_no=table_no,
+            label=f"Table {table_no}",
+            capacity=capacity,
+            is_active=True,
+        )
+        db.session.add(table)
+        created.append(table)
+
+    db.session.commit()
+    frontend_url = _frontend_base_url()
+    return {
+        "tables": [t.to_dict(frontend_url) for t in created],
+        "created_count": len(created),
+        "skipped": skipped,
+        "frontend_url": frontend_url,
+    }, 201
+
+
+@role_required("owner", "manager")
+def update_table_handler(table_id: int):
+    payload = cafe_table_update_schema.load(get_json_body())
+    table = CafeTable.query.filter_by(cafe_id=g.current_cafe_id, table_id=table_id).first()
+    if table is None:
+        raise NotFoundError("Table not found")
+
+    if "table_no" in payload and payload["table_no"] != table.table_no:
+        dup = CafeTable.query.filter(
+            CafeTable.cafe_id == g.current_cafe_id,
+            CafeTable.table_no == payload["table_no"],
+            CafeTable.table_id != table.table_id,
+        ).first()
+        if dup is not None:
+            raise ConflictError(f"Table '{payload['table_no']}' already exists")
+        table.table_no = payload["table_no"]
+
+    for field in ("label", "capacity", "is_active"):
+        if field in payload:
+            setattr(table, field, payload[field])
+
+    db.session.commit()
+    return {"table": table.to_dict(_frontend_base_url())}, 200
+
+
+@role_required("owner", "manager")
+def delete_table_handler(table_id: int):
+    table = CafeTable.query.filter_by(cafe_id=g.current_cafe_id, table_id=table_id).first()
+    if table is None:
+        raise NotFoundError("Table not found")
+    db.session.delete(table)
+    db.session.commit()
+    return {"message": "Table deleted"}, 200
+
+
+# ---------------------------------------------------------------------------
 # Shared Blueprint Route Registration Helper
 # ---------------------------------------------------------------------------
 def register_shared_routes(
@@ -985,6 +1129,13 @@ def register_shared_routes(
     bp.add_url_rule(
         "/orders/<int:order_id>/cancel", view_func=cancel_order_handler, methods=["POST"]
     )
+
+    # Tables & QR
+    bp.add_url_rule("/tables", view_func=list_tables_handler, methods=["GET"])
+    bp.add_url_rule("/tables", view_func=create_table_handler, methods=["POST"])
+    bp.add_url_rule("/tables/bulk", view_func=bulk_create_tables_handler, methods=["POST"])
+    bp.add_url_rule("/tables/<int:table_id>", view_func=update_table_handler, methods=["PATCH"])
+    bp.add_url_rule("/tables/<int:table_id>", view_func=delete_table_handler, methods=["DELETE"])
 
 
 register_shared_routes(

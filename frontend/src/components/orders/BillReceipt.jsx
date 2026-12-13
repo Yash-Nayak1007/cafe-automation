@@ -104,6 +104,14 @@ export const BillReceipt = forwardRef(function BillReceipt({ cafe, order }, ref)
             {order.payment_method ? ` (${order.payment_method})` : ''}
           </span>
         </div>
+        {order.razorpay_payment_id && (
+          <div className="col-span-2">
+            <span style={{ color: '#845a3a' }} className="block text-xs">
+              Transaction Reference
+            </span>
+            <span className="font-mono text-xs font-semibold">{order.razorpay_payment_id}</span>
+          </div>
+        )}
       </div>
 
       {/* Items Table */}

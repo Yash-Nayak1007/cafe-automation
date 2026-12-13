@@ -3,6 +3,10 @@
  */
 export function getHomeRouteForRole(role) {
   switch (role) {
+    case 'admin':
+      return '/superadmin'
+    case 'food_court_manager':
+      return '/foodcourt/manage'
     case 'owner':
       return '/owner'
     case 'manager':
@@ -20,5 +24,7 @@ export function getHomeRouteForRole(role) {
  */
 export function getApiPrefixForRole(role) {
   if (role === 'owner') return '/owner'
+  if (role === 'admin') return '/superadmin'
+  if (role === 'food_court_manager') return '/foodcourt/manage'
   return '/manager'
 }

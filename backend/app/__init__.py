@@ -1,10 +1,10 @@
 import os
 from pathlib import Path
 
-from dotenv import load_dotenv
+from dotenv import dotenv_values, load_dotenv
 from flask import Flask
 
-from app.config import CONFIG_MAP
+from app.config import CONFIG_MAP, _parse_bool, _parse_origins
 from app.extensions import cors, db, jwt, migrate
 from app.utils.error_handlers import register_error_handlers
 
@@ -12,7 +12,8 @@ from app.utils.error_handlers import register_error_handlers
 def create_app(config_name: str | None = None) -> Flask:
     """Application factory for the Cafe Automation System backend."""
     backend_dir = Path(__file__).resolve().parent.parent
-    load_dotenv(backend_dir / ".env")
+    env_path = backend_dir / ".env"
+    load_dotenv(env_path)
 
     selected_config = (
         config_name or os.getenv("FLASK_ENV") or "development"
@@ -21,6 +22,25 @@ def create_app(config_name: str | None = None) -> Flask:
 
     app = Flask(__name__)
     app.config.from_object(config_cls)
+    app.config["_ENV_FILE_PATH"] = str(env_path)
+
+    # In development, refresh from .env so Werkzeug reloader picks up .env edits
+    if selected_config == "development" and env_path.is_file():
+        env_vals = dotenv_values(env_path)
+        if "RAZORPAY_KEY_ID" in env_vals and env_vals["RAZORPAY_KEY_ID"] is not None:
+            app.config["RAZORPAY_KEY_ID"] = env_vals["RAZORPAY_KEY_ID"]
+        if "RAZORPAY_KEY_SECRET" in env_vals and env_vals["RAZORPAY_KEY_SECRET"] is not None:
+            app.config["RAZORPAY_KEY_SECRET"] = env_vals["RAZORPAY_KEY_SECRET"]
+        if "RAZORPAY_MOCK_MODE" in env_vals:
+            app.config["RAZORPAY_MOCK_MODE"] = _parse_bool(
+                env_vals["RAZORPAY_MOCK_MODE"], default=False
+            )
+        if "RAZORPAY_WEBHOOK_SECRET" in env_vals and env_vals["RAZORPAY_WEBHOOK_SECRET"] is not None:
+            app.config["RAZORPAY_WEBHOOK_SECRET"] = env_vals["RAZORPAY_WEBHOOK_SECRET"]
+        if "CORS_ORIGINS" in env_vals and env_vals["CORS_ORIGINS"]:
+            app.config["CORS_ORIGINS"] = _parse_origins(env_vals["CORS_ORIGINS"])
+        if "FRONTEND_URL" in env_vals and env_vals["FRONTEND_URL"]:
+            app.config["FRONTEND_URL"] = env_vals["FRONTEND_URL"].rstrip("/")
     app.json.sort_keys = False
 
     # Initialize extensions
@@ -36,7 +56,15 @@ def create_app(config_name: str | None = None) -> Flask:
     # Import models so SQLAlchemy / Alembic metadata sees every table
     from app import models  # noqa: F401
     from app.main import health_bp
-    from app.routes import admin_bp, auth_bp, customer_bp, manager_bp, owner_bp
+    from app.routes import (
+        admin_bp,
+        auth_bp,
+        customer_bp,
+        food_court_bp,
+        manager_bp,
+        owner_bp,
+        super_admin_bp,
+    )
 
     app.register_blueprint(health_bp)
     app.register_blueprint(auth_bp)
@@ -44,6 +72,8 @@ def create_app(config_name: str | None = None) -> Flask:
     app.register_blueprint(owner_bp)
     app.register_blueprint(manager_bp)
     app.register_blueprint(customer_bp)
+    app.register_blueprint(food_court_bp)
+    app.register_blueprint(super_admin_bp)
 
     register_error_handlers(app)
     return app

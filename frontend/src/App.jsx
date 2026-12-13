@@ -32,7 +32,8 @@ function AppBootstrap() {
         setSession({
           token: useAuthStore.getState().token,
           user: res.user,
-          cafe: res.cafe,
+          cafe: res.cafe ?? null,
+          foodCourt: res.food_court ?? null,
         })
       })
       .catch(() => {

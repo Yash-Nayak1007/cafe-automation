@@ -8,8 +8,8 @@ export const customerApi = {
   },
 
   /** GET /customer/cafes/:cafeId */
-  async getCafe(cafeId) {
-    const { data } = await apiClient.get(`/customer/cafes/${cafeId}`)
+  async getCafe(cafeId, params = {}) {
+    const { data } = await apiClient.get(`/customer/cafes/${cafeId}`, { params })
     return data
   },
 

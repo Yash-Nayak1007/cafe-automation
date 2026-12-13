@@ -3,8 +3,9 @@ from sqlalchemy.orm import joinedload
 from app.extensions import db
 from app.models.cafe import Cafe
 from app.models.discount import Discount
+from app.models.food_court import FoodCourtOrder
 from app.models.order import Order, OrderItem, OrderItemAddon
-from app.services.pricing_service import calculate_order_quote
+from app.services.pricing_service import ComputedOrderQuote, calculate_order_quote
 from app.utils.error_handlers import ConflictError, NotFoundError
 
 ALLOWED_STATUS_TRANSITIONS = {
@@ -27,14 +28,28 @@ def get_cafe_order(cafe_id: int, order_id: int) -> Order:
     return order
 
 
-def place_order(cafe: Cafe, payload: dict) -> Order:
-    """Validate pricing & stock server-side and persist an order with snapshots."""
-    quote = calculate_order_quote(
-        cafe=cafe,
-        items_payload=payload["items"],
-        discount_code=payload.get("discount_code"),
-    )
+def sync_food_court_order_status(fc_order_id: int | None) -> None:
+    """Recompute and persist parent FoodCourtOrder.status from its sub-orders."""
+    if not fc_order_id:
+        return
+    fc_order = FoodCourtOrder.query.filter_by(fc_order_id=fc_order_id).first()
+    if fc_order is None:
+        return
+    sub_orders = Order.query.filter_by(fc_order_id=fc_order_id).all()
+    fc_order.status = FoodCourtOrder.derive_status_from_orders(sub_orders)
 
+
+def build_order_from_quote(
+    cafe: Cafe,
+    quote: ComputedOrderQuote,
+    *,
+    table_no: str | None = None,
+    customer_name: str | None = None,
+    customer_phone: str | None = None,
+    payment_method: str | None = None,
+    fc_order_id: int | None = None,
+) -> Order:
+    """Create an Order + OrderItems + OrderItemAddons + atomic discount usage increment."""
     if quote.discount is not None:
         if quote.discount.usage_limit is not None:
             updated = (
@@ -61,9 +76,10 @@ def place_order(cafe: Cafe, payload: dict) -> Order:
 
     order = Order(
         cafe_id=cafe.cafe_id,
-        table_no=payload.get("table_no"),
-        customer_name=payload.get("customer_name"),
-        customer_phone=payload.get("customer_phone"),
+        fc_order_id=fc_order_id,
+        table_no=table_no,
+        customer_name=customer_name,
+        customer_phone=customer_phone,
         status="pending",
         subtotal=quote.subtotal,
         discount_amount=quote.discount_amount,
@@ -71,7 +87,7 @@ def place_order(cafe: Cafe, payload: dict) -> Order:
         tax=quote.tax,
         total=quote.total,
         payment_status="pending",
-        payment_method=payload.get("payment_method"),
+        payment_method=payment_method,
     )
     db.session.add(order)
     db.session.flush()
@@ -100,6 +116,26 @@ def place_order(cafe: Cafe, payload: dict) -> Order:
                 )
             )
 
+    return order
+
+
+def place_order(cafe: Cafe, payload: dict) -> Order:
+    """Validate pricing & stock server-side and persist an order with snapshots."""
+    quote = calculate_order_quote(
+        cafe=cafe,
+        items_payload=payload["items"],
+        discount_code=payload.get("discount_code"),
+    )
+
+    order = build_order_from_quote(
+        cafe=cafe,
+        quote=quote,
+        table_no=payload.get("table_no"),
+        customer_name=payload.get("customer_name"),
+        customer_phone=payload.get("customer_phone"),
+        payment_method=payload.get("payment_method"),
+    )
+
     db.session.commit()
     return get_cafe_order(cafe.cafe_id, order.order_id)
 
@@ -116,6 +152,7 @@ def transition_order_status(order: Order, new_status: str) -> Order:
         )
 
     order.status = new_status
+    sync_food_court_order_status(order.fc_order_id)
     db.session.commit()
     return order
 
@@ -134,5 +171,6 @@ def cancel_order(order: Order, customer_only: bool = False) -> Order:
             )
 
     order.status = "cancelled"
+    sync_food_court_order_status(order.fc_order_id)
     db.session.commit()
     return order

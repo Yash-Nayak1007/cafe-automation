@@ -4,7 +4,7 @@ import {
   ArrowLeft,
   CheckCircle2,
   CreditCard,
-  ShieldAlert,
+  ShieldCheck,
   Wallet,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -42,8 +42,17 @@ export function CustomerCheckoutPage() {
   const [placedOrder, setPlacedOrder] = useState(null)
   const [gatewayState, setGatewayState] = useState(null)
   const [gatewayLoading, setGatewayLoading] = useState(false)
+  const [gatewayStatus, setGatewayStatus] = useState(null)
 
-  const gatewayInfo = paymentService.getGatewayInfo()
+  useEffect(() => {
+    let active = true
+    paymentService.getGatewayStatus().then((status) => {
+      if (active) setGatewayStatus(status)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
 
   const loadQuote = useCallback(async () => {
     if (!cafeId || items.length === 0) return
@@ -81,6 +90,28 @@ export function CustomerCheckoutPage() {
   }, [loadQuote])
 
   const currency = quote?.currency || cafe?.currency || 'INR'
+
+  const runRazorpayCheckout = async (targetOrder) => {
+    if (!targetOrder) return
+    setGatewayLoading(true)
+    const result = await paymentService.initiateRazorpayPayment({
+      cafeId,
+      order: targetOrder,
+      cafe,
+    })
+    setGatewayState(result)
+    if (result.order) {
+      setPlacedOrder(result.order)
+    }
+    setGatewayLoading(false)
+
+    if (result.status === 'paid') {
+      toast.success('Payment verified!')
+      navigate(`/c/${cafeId}/orders/${targetOrder.order_id}`, { replace: true })
+    } else if (result.status === 'failed') {
+      toast.error(result.reason || 'Payment failed')
+    }
+  }
 
   const handlePlaceOrder = async (e) => {
     e.preventDefault()
@@ -124,6 +155,7 @@ export function CustomerCheckoutPage() {
         navigate(`/c/${cafeId}/orders/${createdOrder.order_id}`, { replace: true })
       } else {
         setPlacedOrder(createdOrder)
+        await runRazorpayCheckout(createdOrder)
       }
     } catch (err) {
       const parsed = parseApiError(err, 'Unable to place order')
@@ -134,24 +166,13 @@ export function CustomerCheckoutPage() {
     }
   }
 
-  const handleInitiateRazorpay = async () => {
-    if (!placedOrder) return
-    setGatewayLoading(true)
-    const result = await paymentService.initiateRazorpayPayment({
-      cafeId,
-      order: placedOrder,
-      cafe,
-    })
-    setGatewayState(result)
-    setGatewayLoading(false)
-
-    if (result.status === 'paid') {
-      toast.success('Payment verified!')
-      navigate(`/c/${cafeId}/orders/${placedOrder.order_id}`, { replace: true })
-    }
-  }
+  const handleInitiateRazorpay = () => runRazorpayCheckout(placedOrder)
 
   if (placedOrder) {
+    const isFailed = gatewayState?.status === 'failed' || placedOrder.payment_status === 'failed'
+    const isUnavailable =
+      gatewayState?.status === 'not_configured' || gatewayState?.status === 'mock_mode'
+
     return (
       <div className="mx-auto max-w-xl space-y-5">
         <div className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-6 space-y-5 shadow-sm">
@@ -160,7 +181,7 @@ export function CustomerCheckoutPage() {
               <Badge tone="success" dot>
                 Order #{placedOrder.order_id} Created
               </Badge>
-              <h1 className="mt-2 text-2xl font-bold">Payment Gateway Step</h1>
+              <h1 className="mt-2 text-2xl font-bold">Complete Online Payment</h1>
               <p className="text-sm text-[#6d472c] dark:text-[#d6c2b0]">
                 Amount due:{' '}
                 <span className="font-bold text-[#27160c] dark:text-[#f6efe4]">
@@ -168,39 +189,49 @@ export function CustomerCheckoutPage() {
                 </span>
               </p>
             </div>
-            <Badge tone="warning">Pending Backend</Badge>
+            <Badge tone={isFailed ? 'danger' : 'warning'}>
+              {isFailed ? 'Payment Failed' : 'Payment Pending'}
+            </Badge>
           </div>
 
-          <div className="rounded-xl border border-[#fcd34d] dark:border-[#78350f] bg-[#fefce8] dark:bg-[#2d210b] p-4 space-y-2">
-            <div className="flex items-center gap-2 text-sm font-bold text-[#92400e] dark:text-[#fcd34d]">
-              <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
-              {gatewayInfo.provider} — Pending Backend Core Spec
+          {!isUnavailable && (
+            <div className="rounded-xl border border-[#e5d5c1] dark:border-[#433227] bg-[#fcf9f4] dark:bg-[#1a130e] p-4 space-y-1.5">
+              <div className="flex items-center gap-2 text-sm font-bold text-[#27160c] dark:text-[#f6efe4]">
+                <ShieldCheck className="h-4 w-4 text-[#16a34a] shrink-0" aria-hidden="true" />
+                Razorpay Secure Checkout
+                {gatewayStatus?.environment === 'test' && (
+                  <Badge tone="info">Test Mode</Badge>
+                )}
+              </div>
+              <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0] leading-relaxed">
+                Pay safely using UPI, Credit/Debit Card, NetBanking, or Wallets. Your order will be
+                marked paid automatically after signature verification.
+              </p>
             </div>
-            <p className="text-xs text-[#78350f] dark:text-[#fde68a] leading-relaxed">
-              {gatewayInfo.description}
-            </p>
-          </div>
+          )}
 
           {gatewayState && (
             <div
               role="status"
               className={`rounded-xl border p-4 text-sm space-y-1.5 ${
-                gatewayState.status === 'failed'
+                isFailed
                   ? 'border-[#fca5a5] bg-[#fef2f2] text-[#991b1b] dark:border-[#7f1d1d] dark:bg-[#3c1518] dark:text-[#fca5a5]'
-                  : 'border-[#dbc2a3] bg-[#fcf9f4] text-[#3d2415] dark:border-[#433227] dark:bg-[#1a130e] dark:text-[#ebdcca]'
+                  : isUnavailable
+                    ? 'border-[#fcd34d] bg-[#fefce8] text-[#92400e] dark:border-[#78350f] dark:bg-[#2d210b] dark:text-[#fcd34d]'
+                    : 'border-[#dbc2a3] bg-[#fcf9f4] text-[#3d2415] dark:border-[#433227] dark:bg-[#1a130e] dark:text-[#ebdcca]'
               }`}
             >
               <p className="font-bold">
-                {gatewayState.status === 'pending_backend'
-                  ? 'Gateway Status: Pending Backend'
-                  : gatewayState.status === 'failed'
-                    ? 'Payment Failed'
-                    : 'Gateway Notice'}
+                {isFailed
+                  ? 'Payment Not Completed'
+                  : isUnavailable
+                    ? 'Online Gateway Unavailable'
+                    : 'Checkout Cancelled'}
               </p>
               <p className="text-xs leading-relaxed">{gatewayState.reason}</p>
               {gatewayState.payment?.razorpay_order_id && (
                 <p className="text-xs font-mono pt-1">
-                  Gateway Ref: {gatewayState.payment.razorpay_order_id}
+                  Razorpay Order ID: {gatewayState.payment.razorpay_order_id}
                 </p>
               )}
             </div>
@@ -214,7 +245,7 @@ export function CustomerCheckoutPage() {
               onClick={handleInitiateRazorpay}
               leftIcon={<CreditCard className="h-4 w-4" />}
             >
-              Try Razorpay Test Checkout
+              {isFailed ? 'Retry Razorpay Payment' : `Pay ${formatCurrency(placedOrder.total, currency)} with Razorpay`}
             </Button>
             <Button
               variant="secondary"
@@ -342,8 +373,21 @@ export function CustomerCheckoutPage() {
               >
                 <CreditCard className="h-5 w-5 text-[#9c4a11] shrink-0 mt-0.5" />
                 <div className="space-y-1">
-                  <p className="text-sm font-bold">Razorpay (Test Mode)</p>
-                  <Badge tone="warning">Pending Backend</Badge>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <p className="text-sm font-bold">Pay Online (Razorpay)</p>
+                    {gatewayStatus?.live_checkout_ready ? (
+                      <Badge tone="success">
+                        {gatewayStatus.environment === 'test' ? 'Test Mode' : 'Live'}
+                      </Badge>
+                    ) : gatewayStatus?.mock_mode ? (
+                      <Badge tone="info">Mock Mode</Badge>
+                    ) : gatewayStatus && !gatewayStatus.configured ? (
+                      <Badge tone="warning">Unavailable</Badge>
+                    ) : null}
+                  </div>
+                  <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">
+                    UPI, Cards, NetBanking &amp; Wallets
+                  </p>
                 </div>
               </button>
             </div>
@@ -353,12 +397,12 @@ export function CustomerCheckoutPage() {
             type="submit"
             size="lg"
             className="w-full"
-            loading={submitting}
+            loading={submitting || gatewayLoading}
             disabled={quoteLoading || Boolean(quoteError) || !quote}
             leftIcon={<CheckCircle2 className="h-5 w-5" />}
           >
             {paymentChoice === 'razorpay'
-              ? 'Place Order & Proceed to Gateway'
+              ? `Place Order & Pay ${quote ? formatCurrency(quote.total, currency) : ''}`
               : `Place Order • ${quote ? formatCurrency(quote.total, currency) : ''}`}
           </Button>
         </form>

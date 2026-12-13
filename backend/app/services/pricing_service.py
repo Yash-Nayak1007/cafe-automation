@@ -7,8 +7,25 @@ from app.models.discount import Discount
 from app.models.menu_item import MenuItem
 from app.models.variant import ItemVariant
 from app.services.discount_service import validate_and_compute_discount
-from app.utils.error_handlers import BadRequestError, NotFoundError
+from app.utils.error_handlers import BadRequestError, ForbiddenError, NotFoundError
 from app.utils.helpers import quantize_money
+
+
+def ensure_cafe_orderable(cafe: Cafe | None) -> Cafe:
+    """Validate that a cafe exists and is allowed to accept customer orders."""
+    if cafe is None or not cafe.is_active or cafe.status == "deleted":
+        raise NotFoundError("Cafe not found")
+    if cafe.status in ("pending_approval", "rejected"):
+        raise NotFoundError(
+            "This cafe is not active for customer ordering yet",
+            details={"reason": cafe.status},
+        )
+    if cafe.status == "suspended" and cafe.block_customer_orders:
+        raise ForbiddenError(
+            "This cafe is temporarily suspended and not accepting orders right now.",
+            details={"reason": "suspended"},
+        )
+    return cafe
 
 
 @dataclass
@@ -78,8 +95,7 @@ def calculate_order_quote(
     discount_code: str | None = None,
 ) -> ComputedOrderQuote:
     """Authoritative server-side pricing for quotes and order placement."""
-    if not cafe.is_active:
-        raise NotFoundError("Cafe not found")
+    ensure_cafe_orderable(cafe)
 
     if not items_payload:
         raise BadRequestError("Order must include at least one item")

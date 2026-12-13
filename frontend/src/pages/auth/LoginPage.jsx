@@ -46,7 +46,8 @@ export function LoginPage() {
       setSession({
         token: data.access_token,
         user: data.user,
-        cafe: data.cafe,
+        cafe: data.cafe ?? null,
+        foodCourt: data.food_court ?? null,
       })
       toast.success(`Welcome back, ${data.user?.name || 'User'}!`)
 

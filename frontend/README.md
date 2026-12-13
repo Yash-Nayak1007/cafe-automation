@@ -12,6 +12,7 @@ Multi-tenant React + Vite frontend for the **Cafe Automation System**, built dir
 - **Recharts** (owner dashboard charts)
 - **react-hot-toast** (action feedback & kitchen new-order notifications)
 - **html2canvas + jsPDF** (printable bill & PDF invoice download)
+- **qrcode.react + html5-qrcode** (table/food-court QR code generation, printing, and in-app camera QR scanning)
 
 ---
 
@@ -59,11 +60,14 @@ npm run build
 
 | Interface | Routes | Allowed Roles |
 | :--- | :--- | :--- |
-| **Customer (Public)** | `/`, `/c/:cafeId/menu?table=<no>`, `/c/:cafeId/checkout`, `/c/:cafeId/orders`, `/c/:cafeId/orders/:orderId`, `/c/:cafeId/orders/:orderId/bill` | Public (no login) |
+| **Customer (Public)** | `/`, `/scan`, `/c/:cafeId/menu?table=<no>`, `/c/:cafeId/checkout`, `/c/:cafeId/orders`, `/c/:cafeId/orders/:orderId`, `/c/:cafeId/orders/:orderId/bill` | Public (no login) |
+| **Food Court Customer (Public)** | `/fc/:foodCourtId?table=<no>`, `/fc/:foodCourtId/checkout`, `/fc/:foodCourtId/orders`, `/fc/:foodCourtId/orders/:fcOrderId`, `/fc/:foodCourtId/orders/:fcOrderId/bill` | Public (no login) |
 | **Authentication** | `/login`, `/register`, `/change-password` | Public (`/login`, `/register`), Authenticated (`/change-password`) |
 | **Kitchen Display** | `/kitchen` | `staff`, `manager`, `owner` |
-| **Manager Dashboard** | `/manager`, `/manager/orders`, `/manager/menu`, `/manager/discounts`, `/manager/staff`, `/manager/settings` | `manager`, `owner` |
-| **Owner Portal** | `/owner`, `/owner/orders`, `/owner/menu`, `/owner/discounts`, `/owner/staff`, `/owner/settings` | `owner` |
+| **Manager Dashboard** | `/manager`, `/manager/orders`, `/manager/menu`, `/manager/discounts`, `/manager/qr`, `/manager/staff`, `/manager/settings` | `manager`, `owner` |
+| **Owner Portal** | `/owner`, `/owner/orders`, `/owner/menu`, `/owner/discounts`, `/owner/qr`, `/owner/staff`, `/owner/settings` | `owner` |
+| **Food Court Manager Portal** | `/foodcourt/manage`, `/foodcourt/manage/stalls`, `/foodcourt/manage/orders`, `/foodcourt/manage/reports`, `/foodcourt/manage/qr`, `/foodcourt/manage/settings` | `food_court_manager`, `admin` |
+| **Super Admin Console** | `/superadmin`, `/superadmin/cafes`, `/superadmin/food-courts`, `/superadmin/billing`, `/superadmin/security`, `/superadmin/system` | `admin` (`super_admin`, `billing_admin`, `support_admin`) |
 
 ---
 
@@ -104,6 +108,17 @@ npm run build
 - `OwnerDiscountsPage`: `GET /owner/discounts`, `POST /owner/discounts`, `PATCH /owner/discounts/:discountId`, `DELETE /owner/discounts/:discountId`
 - `OwnerStaffPage`: `GET /owner/staff`, `POST /owner/staff`, `PATCH /owner/staff/:userId`, `DELETE /owner/staff/:userId`
 - `OwnerSettingsPage`: `GET /owner/cafe`, `PATCH /owner/cafe`
+- `OwnerQrPage` & `ManagerQrPage`: `GET/POST/PATCH/DELETE /:prefix/tables`, `POST /:prefix/tables/bulk`
+
+### Food Court Customer (`/fc/:foodCourtId/*`) & QR Scanner (`/scan`)
+- `ScanQrPage`: In-app `html5-qrcode` camera scanner with URL validation and routing to `/c/:cafeId/menu?table=` or `/fc/:foodCourtId?table=`
+- `FoodCourtMenuPage`, `FoodCourtCheckoutPage`, `FoodCourtOrderLookupPage`, `FoodCourtOrderTrackingPage`, `FoodCourtBillPage`: `foodCourtApi` (`GET /foodcourt`, `GET /foodcourt/:id`, `GET /foodcourt/:id/menu`, `POST /foodcourt/:id/orders/quote`, `POST /foodcourt/:id/orders`, `POST /foodcourt/:id/payments/razorpay/*`, `GET /foodcourt/:id/orders*`, `POST .../cancel`)
+
+### Food Court Manager (`/foodcourt/manage/*`)
+- `FcManagerDashboardPage`, `FcManagerStallsPage`, `FcManagerOrdersPage`, `FcManagerReportsPage`, `FcManagerQrPage`, `FcManagerSettingsPage`: `foodCourtApi` management endpoints (`/foodcourt/manage/*`) and `qrApi`
+
+### Super Admin Console (`/superadmin/*`)
+- `SuperAdminDashboardPage`, `SuperAdminCafesPage`, `SuperAdminFoodCourtsPage`, `SuperAdminBillingPage`, `SuperAdminUsersSecurityPage`, `SuperAdminSystemPage`: `superAdminApi` (`/superadmin/*`) with role-gated sidebar navigation and audited owner impersonation
 
 ---
 

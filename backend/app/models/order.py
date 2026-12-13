@@ -37,6 +37,12 @@ class Order(db.Model):
     cafe_id = db.Column(
         db.Integer, ForeignKey("cafes.cafe_id", ondelete="CASCADE"), nullable=False, index=True
     )
+    fc_order_id = db.Column(
+        db.Integer,
+        ForeignKey("food_court_orders.fc_order_id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     table_no = db.Column(String(50), nullable=True)
     customer_name = db.Column(String(150), nullable=True)
     customer_phone = db.Column(String(30), nullable=True)
@@ -66,6 +72,7 @@ class Order(db.Model):
     )
 
     cafe = db.relationship("Cafe", back_populates="orders")
+    food_court_order = db.relationship("FoodCourtOrder", back_populates="sub_orders")
     items = db.relationship(
         "OrderItem",
         back_populates="order",
@@ -77,6 +84,7 @@ class Order(db.Model):
         data = {
             "order_id": self.order_id,
             "cafe_id": self.cafe_id,
+            "fc_order_id": self.fc_order_id,
             "table_no": self.table_no,
             "customer_name": self.customer_name,
             "customer_phone": self.customer_phone,

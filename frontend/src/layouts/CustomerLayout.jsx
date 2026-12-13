@@ -1,9 +1,9 @@
-import { Coffee, Receipt, Search, ShieldCheck } from 'lucide-react'
+import { Coffee, QrCode, Receipt, Search, ShieldCheck } from 'lucide-react'
 import { Link, Outlet, useLocation, useParams, useSearchParams } from 'react-router-dom'
-import { ThemeToggle } from '../components'
+import { Badge, ThemeToggle } from '../components'
 import { useCartStore } from '../store/cartStore'
 
-export function CustomerLayout({ cafe }) {
+export function CustomerLayout({ cafe, children }) {
   const { cafeId } = useParams()
   const [searchParams] = useSearchParams()
   const location = useLocation()
@@ -24,22 +24,31 @@ export function CustomerLayout({ cafe }) {
               <Coffee className="h-5 w-5" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <p className="font-bold text-base leading-tight truncate">
-                {cafe?.name || 'Cafe Automation'}
+              <div className="flex items-center gap-2">
+                <p className="font-bold text-base leading-tight truncate">
+                  {cafe?.name || 'Cafe Automation'}
+                </p>
+                {cafeId && tableNo && (
+                  <Badge tone="accent" className="shrink-0">
+                    Table {tableNo}
+                  </Badge>
+                )}
+              </div>
+              <p className="text-xs text-[#845a3a] dark:text-[#bc9e82] truncate">
+                {cafe?.address || 'Freshly brewed to order'}
               </p>
-              {cafeId && tableNo ? (
-                <p className="text-xs font-semibold text-[#9c4a11] dark:text-[#fdba74]">
-                  Table {tableNo}
-                </p>
-              ) : (
-                <p className="text-xs text-[#845a3a] dark:text-[#bc9e82] truncate">
-                  {cafe?.address || 'Freshly brewed to order'}
-                </p>
-              )}
             </div>
           </Link>
 
           <div className="flex items-center gap-2 shrink-0">
+            <Link
+              to="/scan"
+              className="inline-flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold text-[#6d472c] hover:bg-[#f6efe4] dark:text-[#d6c2b0] dark:hover:bg-[#2d2119] min-h-[38px]"
+              title="Scan QR Code"
+            >
+              <QrCode className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline">Scan QR</span>
+            </Link>
             {cafeId && (
               <>
                 <Link
@@ -89,7 +98,7 @@ export function CustomerLayout({ cafe }) {
       </header>
 
       <main className="flex-1 mx-auto w-full max-w-4xl px-4 py-5 pb-28">
-        <Outlet />
+        {children ?? <Outlet />}
       </main>
     </div>
   )

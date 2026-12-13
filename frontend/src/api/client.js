@@ -15,6 +15,7 @@ const PUBLIC_NO_AUTH_PATHS = [
 
 function isNoAuthPath(url = '') {
   if (url.startsWith('/customer/')) return true
+  if (url.startsWith('/foodcourt') && !url.startsWith('/foodcourt/manage')) return true
   return PUBLIC_NO_AUTH_PATHS.some((path) => url === path || url.startsWith(`${path}?`))
 }
 
