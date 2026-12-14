@@ -60,4 +60,16 @@ export const customerApi = {
     const { data } = await apiClient.post(`/customer/cafes/${cafeId}/orders/${orderId}/cancel`)
     return data
   },
+
+  /** GET /customer/push/vapid-public-key */
+  async getVapidPublicKey() {
+    const { data } = await apiClient.get('/customer/push/vapid-public-key')
+    return data
+  },
+
+  /** POST /customer/orders/:orderId/push-subscribe */
+  async subscribePush(orderId, payload) {
+    const { data } = await apiClient.post(`/customer/orders/${orderId}/push-subscribe`, payload)
+    return data
+  },
 }

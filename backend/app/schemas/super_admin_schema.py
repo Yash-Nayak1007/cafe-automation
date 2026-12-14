@@ -31,6 +31,14 @@ class SuperAdminCafeCreateSchema(Schema):
         load_default="active", validate=validate.OneOf(("pending_approval", "active"))
     )
     food_court_id = fields.Integer(load_default=None, allow_none=True, validate=validate.Range(min=1))
+    outlet_type = fields.String(load_default=None, allow_none=True, validate=validate.OneOf(("cafe", "stall")))
+    token_prefix = fields.String(load_default=None, allow_none=True, validate=validate.Length(min=1, max=8))
+    online_incentive_type = fields.String(
+        load_default=None, allow_none=True, validate=validate.OneOf(("none", "percent", "flat"))
+    )
+    online_incentive_value = fields.Decimal(load_default=None, allow_none=True, as_string=False, places=2)
+    online_incentive_cap = fields.Decimal(load_default=None, allow_none=True, as_string=False, places=2)
+    prioritise_paid_orders = fields.Boolean(load_default=None, allow_none=True)
     plan_id = fields.Integer(load_default=None, allow_none=True, validate=validate.Range(min=1))
 
     @pre_load
@@ -58,6 +66,12 @@ class SuperAdminCafeUpdateSchema(Schema):
     is_open = fields.Boolean()
     block_customer_orders = fields.Boolean()
     food_court_id = fields.Integer(allow_none=True, validate=validate.Range(min=1))
+    outlet_type = fields.String(validate=validate.OneOf(("cafe", "stall")))
+    token_prefix = fields.String(validate=validate.Length(min=1, max=8))
+    online_incentive_type = fields.String(validate=validate.OneOf(("none", "percent", "flat")))
+    online_incentive_value = fields.Decimal(as_string=False, places=2)
+    online_incentive_cap = fields.Decimal(allow_none=True, as_string=False, places=2)
+    prioritise_paid_orders = fields.Boolean()
     feature_overrides = fields.Dict(allow_none=True)
 
 

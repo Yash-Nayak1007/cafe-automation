@@ -266,6 +266,7 @@ class PaymentService:
         order.razorpay_payment_id = razorpay_payment_id
         order.payment_status = "paid"
         order.payment_method = "razorpay"
+        order.payment_mode = "online"
         db.session.commit()
         return order
 
@@ -337,6 +338,7 @@ class PaymentService:
                     if sub.status != "cancelled":
                         sub.payment_status = "paid"
                         sub.payment_method = "razorpay"
+                        sub.payment_mode = "online"
                         if rzp_payment_id:
                             sub.razorpay_payment_id = rzp_payment_id
                 db.session.commit()
@@ -369,6 +371,7 @@ class PaymentService:
             if event in ("payment.captured", "order.paid") and order.status != "cancelled":
                 order.payment_status = "paid"
                 order.payment_method = "razorpay"
+                order.payment_mode = "online"
                 if rzp_payment_id:
                     order.razorpay_payment_id = rzp_payment_id
                 db.session.commit()

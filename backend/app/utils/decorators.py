@@ -25,6 +25,15 @@ def _load_and_validate_jwt_user():
     if user is None or not user.is_active:
         raise UnauthorizedError("User account is inactive or does not exist")
 
+    claim_role = claims.get("role")
+    if claim_role is None or claim_role != user.role:
+        raise UnauthorizedError("Token role claim mismatch")
+
+    if user.role == "admin":
+        claim_platform_role = claims.get("platform_role")
+        if claim_platform_role is not None and claim_platform_role != user.platform_role:
+            raise UnauthorizedError("Token platform_role claim mismatch")
+
     token_version = claims.get("tv")
     if token_version is not None and token_version != user.token_version:
         raise UnauthorizedError("Session has been invalidated. Please sign in again.")
@@ -100,10 +109,17 @@ def platform_role_required(*allowed_platform_roles: str):
             user, claims = _load_and_validate_jwt_user()
             _validate_user_tenant_context(user, claims)
 
-            if user.role != "admin":
+            if user.role != "admin" or claims.get("role") != "admin":
                 raise ForbiddenError("Platform admin access required")
 
-            if allowed_platform_roles and user.platform_role not in allowed_platform_roles:
+            claim_platform_role = claims.get("platform_role")
+            if (
+                allowed_platform_roles
+                and (
+                    user.platform_role not in allowed_platform_roles
+                    or (claim_platform_role is not None and claim_platform_role not in allowed_platform_roles)
+                )
+            ):
                 raise ForbiddenError(
                     f"Platform role '{user.platform_role}' is not authorized for this endpoint"
                 )

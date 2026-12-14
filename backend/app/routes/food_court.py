@@ -6,6 +6,7 @@ from app.extensions import db
 from app.models.cafe import Cafe
 from app.models.food_court import FoodCourt, FoodCourtOrder, FoodCourtTable
 from app.models.order import Order, OrderItem
+from app.routes.auth import food_court_login_handler
 from app.schemas.food_court_schema import (
     FoodCourtOrderCancelSchema,
     FoodCourtOrderCreateSchema,
@@ -40,6 +41,7 @@ from app.services.food_court_service import (
     verify_food_court_payment,
 )
 from app.services.payment_service import PaymentService
+from app.services.qr_service import build_stall_qr_url, generate_qr_png_bytes
 from app.utils.decorators import role_required
 from app.utils.error_handlers import BadRequestError, ConflictError, ForbiddenError, NotFoundError
 from app.utils.helpers import (
@@ -166,7 +168,9 @@ def get_food_court_menu(food_court_id: int):
 def quote_food_court_order(food_court_id: int):
     fc = get_active_food_court(food_court_id)
     payload = fc_quote_schema.load(get_json_body())
-    quote = calculate_food_court_quote(fc, payload["stalls"])
+    quote = calculate_food_court_quote(
+        fc, payload["stalls"], payment_mode=payload.get("payment_mode")
+    )
     return {"quote": quote}, 200
 
 
@@ -175,7 +179,7 @@ def create_food_court_order(food_court_id: int):
     fc = get_active_food_court(food_court_id)
     payload = fc_order_create_schema.load(get_json_body())
     fc_order = place_food_court_order(fc, payload)
-    return {"food_court_order": fc_order.to_dict(include_sub_orders=True)}, 201
+    return {"food_court_order": fc_order.to_dict(include_sub_orders=True, include_pickup_code=True)}, 201
 
 
 @food_court_bp.get("/payments/razorpay/status")
@@ -203,7 +207,7 @@ def verify_food_court_razorpay_payment(food_court_id: int):
         razorpay_payment_id=payload["razorpay_payment_id"],
         razorpay_signature=payload["razorpay_signature"],
     )
-    return {"food_court_order": updated.to_dict(include_sub_orders=True)}, 200
+    return {"food_court_order": updated.to_dict(include_sub_orders=True, include_pickup_code=True)}, 200
 
 
 @food_court_bp.post("/<int:food_court_id>/payments/razorpay/failed")
@@ -214,7 +218,7 @@ def record_food_court_razorpay_failure(food_court_id: int):
     updated = mark_food_court_payment_failed(
         fc_order, razorpay_order_id=payload.get("razorpay_order_id")
     )
-    return {"food_court_order": updated.to_dict(include_sub_orders=True)}, 200
+    return {"food_court_order": updated.to_dict(include_sub_orders=True, include_pickup_code=True)}, 200
 
 
 @food_court_bp.get("/<int:food_court_id>/orders")
@@ -250,7 +254,7 @@ def lookup_food_court_orders(food_court_id: int):
         .all()
     )
     return {
-        "orders": [o.to_dict(include_sub_orders=True) for o in fc_orders],
+        "orders": [o.to_dict(include_sub_orders=True, include_pickup_code=True) for o in fc_orders],
         "total": total,
         "limit": limit,
         "offset": offset,
@@ -261,7 +265,62 @@ def lookup_food_court_orders(food_court_id: int):
 def get_food_court_order_details(food_court_id: int, fc_order_id: int):
     get_active_food_court(food_court_id)
     fc_order = get_food_court_order(food_court_id, fc_order_id)
-    return {"food_court_order": fc_order.to_dict(include_sub_orders=True)}, 200
+    return {"food_court_order": fc_order.to_dict(include_sub_orders=True, include_pickup_code=True)}, 200
+
+
+@food_court_bp.get("/<int:food_court_id>/display")
+def get_food_court_now_ready_display(food_court_id: int):
+    """Public TV display feed listing ready token labels per stall for a food court."""
+    fc = get_active_food_court(food_court_id)
+    stalls = get_food_court_stalls(fc.food_court_id, include_closed=True)
+    stall_ids = [s.cafe_id for s in stalls]
+
+    ready_orders = []
+    if stall_ids:
+        ready_orders = (
+            Order.query.filter(
+                Order.cafe_id.in_(stall_ids),
+                Order.status == "ready",
+            )
+            .order_by(Order.ready_at.desc(), Order.order_id.desc())
+            .all()
+        )
+
+    by_stall: dict[int, list[dict]] = {s.cafe_id: [] for s in stalls}
+    ready_entries = []
+    for ord_row in ready_orders:
+        entry = {
+            "order_id": ord_row.order_id,
+            "cafe_id": ord_row.cafe_id,
+            "token_label": ord_row.token_label or f"#{ord_row.order_id}",
+            "token_no": ord_row.token_no,
+            "ready_at": ord_row.ready_at.isoformat()
+            if ord_row.ready_at
+            else (ord_row.updated_at.isoformat() if ord_row.updated_at else None),
+        }
+        ready_entries.append(entry)
+        by_stall.setdefault(ord_row.cafe_id, []).append(entry)
+
+    stall_boards = [
+        {
+            "cafe_id": s.cafe_id,
+            "name": s.name,
+            "logo_url": s.logo_url,
+            "token_prefix": s.token_prefix or "A",
+            "is_open": s.is_open,
+            "ready_tokens": by_stall.get(s.cafe_id, []),
+        }
+        for s in stalls
+    ]
+    return {
+        "food_court": {
+            "food_court_id": fc.food_court_id,
+            "name": fc.name,
+            "logo_url": fc.logo_url,
+        },
+        "stalls": stall_boards,
+        "ready_orders": ready_entries,
+    }, 200
 
 
 @food_court_bp.post("/<int:food_court_id>/orders/<int:fc_order_id>/cancel")
@@ -275,7 +334,7 @@ def cancel_food_court_order(food_court_id: int, fc_order_id: int):
         order_id=payload.get("order_id"),
         cafe_id=payload.get("cafe_id"),
     )
-    return {"food_court_order": updated.to_dict(include_sub_orders=True)}, 200
+    return {"food_court_order": updated.to_dict(include_sub_orders=True, include_pickup_code=True)}, 200
 
 
 @food_court_bp.post("/<int:food_court_id>/orders/<int:fc_order_id>/stalls/<int:order_id>/cancel")
@@ -283,12 +342,19 @@ def cancel_food_court_stall_order(food_court_id: int, fc_order_id: int, order_id
     get_active_food_court(food_court_id)
     fc_order = get_food_court_order(food_court_id, fc_order_id)
     updated = cancel_food_court_sub_orders(fc_order, order_id=order_id)
-    return {"food_court_order": updated.to_dict(include_sub_orders=True)}, 200
+    return {"food_court_order": updated.to_dict(include_sub_orders=True, include_pickup_code=True)}, 200
 
 
 # ---------------------------------------------------------------------------
 # Staff / Food Court Manager Endpoints
 # ---------------------------------------------------------------------------
+food_court_bp.add_url_rule(
+    "/manage/login",
+    view_func=food_court_login_handler,
+    methods=["POST"],
+)
+
+
 @food_court_bp.get("/manage/profile")
 @role_required("food_court_manager", "admin")
 def get_managed_profile():
@@ -351,6 +417,23 @@ def list_managed_stalls():
     return response, 200
 
 
+def _next_stall_token_prefix(food_court_id: int) -> str:
+    existing = {
+        (c.token_prefix or "").upper()
+        for c in Cafe.query.filter(
+            Cafe.food_court_id == food_court_id, Cafe.status != "deleted"
+        ).all()
+    }
+    for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
+        if letter not in existing:
+            return letter
+    for i in range(1, 100):
+        candidate = f"S{i}"
+        if candidate not in existing:
+            return candidate
+    return "A"
+
+
 @food_court_bp.post("/manage/stalls")
 @role_required("food_court_manager", "admin")
 def assign_stall_to_food_court():
@@ -363,6 +446,11 @@ def assign_stall_to_food_court():
         raise ConflictError("Cafe is already assigned to another food court")
 
     cafe.food_court_id = fc.food_court_id
+    cafe.outlet_type = "stall"
+    if payload.get("token_prefix"):
+        cafe.token_prefix = payload["token_prefix"].strip().upper()
+    elif not cafe.token_prefix or cafe.token_prefix == "A":
+        cafe.token_prefix = _next_stall_token_prefix(fc.food_court_id)
     if "cuisine" in payload and payload["cuisine"] is not None:
         cafe.cuisine = payload["cuisine"]
     if "logo_url" in payload and payload["logo_url"] is not None:
@@ -385,6 +473,8 @@ def update_managed_stall(cafe_id: int):
     for field in ("cuisine", "logo_url", "is_open"):
         if field in payload:
             setattr(cafe, field, payload[field])
+    if payload.get("token_prefix"):
+        cafe.token_prefix = payload["token_prefix"].strip().upper()
     db.session.commit()
     return {"stall": cafe.to_dict()}, 200
 
@@ -397,8 +487,73 @@ def unassign_stall_from_food_court(cafe_id: int):
     if cafe is None:
         raise NotFoundError("Stall not found in this food court")
     cafe.food_court_id = None
+    cafe.outlet_type = "cafe"
     db.session.commit()
     return {"message": "Stall removed from food court"}, 200
+
+
+@food_court_bp.get("/manage/stalls/qrs")
+@role_required("food_court_manager", "admin")
+def list_managed_stall_qrs():
+    fc = _resolve_managed_food_court()
+    frontend_url = _frontend_base_url()
+    stalls = (
+        Cafe.query.filter(
+            Cafe.food_court_id == fc.food_court_id,
+            Cafe.status != "deleted",
+        )
+        .order_by(Cafe.cafe_id.asc())
+        .all()
+    )
+    items = []
+    for s in stalls:
+        qr_url = build_stall_qr_url(frontend_url, s.cafe_id)
+        items.append(
+            {
+                "cafe_id": s.cafe_id,
+                "name": s.name,
+                "logo_url": s.logo_url,
+                "cuisine": s.cuisine,
+                "token_prefix": s.token_prefix or "A",
+                "is_open": s.is_open,
+                "qr_url": qr_url,
+                "png_url": f"/foodcourt/manage/stalls/{s.cafe_id}/qr/png",
+            }
+        )
+    return {"food_court": fc.to_dict(include_stalls=False), "stalls": items}, 200
+
+
+@food_court_bp.get("/manage/stalls/<int:cafe_id>/qr")
+@role_required("food_court_manager", "admin")
+def get_managed_stall_qr(cafe_id: int):
+    fc = _resolve_managed_food_court()
+    cafe = Cafe.query.filter_by(cafe_id=cafe_id, food_court_id=fc.food_court_id).first()
+    if cafe is None:
+        raise NotFoundError("Stall not found in this food court")
+    return {
+        "stall": cafe.to_dict(),
+        "qr_url": build_stall_qr_url(_frontend_base_url(), cafe.cafe_id),
+        "png_url": f"/foodcourt/manage/stalls/{cafe.cafe_id}/qr/png",
+    }, 200
+
+
+@food_court_bp.get("/manage/stalls/<int:cafe_id>/qr/png")
+@role_required("food_court_manager", "admin")
+def download_managed_stall_qr_png(cafe_id: int):
+    fc = _resolve_managed_food_court()
+    cafe = Cafe.query.filter_by(cafe_id=cafe_id, food_court_id=fc.food_court_id).first()
+    if cafe is None:
+        raise NotFoundError("Stall not found in this food court")
+    qr_url = build_stall_qr_url(_frontend_base_url(), cafe.cafe_id)
+    png_bytes = generate_qr_png_bytes(qr_url)
+    return Response(
+        png_bytes,
+        mimetype="image/png",
+        headers={
+            "Content-Disposition": f'attachment; filename="stall-{cafe.cafe_id}-qr.png"',
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 @food_court_bp.get("/manage/orders")

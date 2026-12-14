@@ -18,30 +18,19 @@ import {
 import toast from 'react-hot-toast'
 import { useNavigate } from 'react-router-dom'
 import { superAdminApi } from '../../api'
-import {
-  Badge,
-  Button,
-  Drawer,
-  EmptyState,
-  ErrorState,
-  Input,
-  Modal,
-  Select,
-  Table,
-  Textarea,
-} from '../../components'
+import { QrCode } from 'lucide-react'
+import { Badge, Button, Drawer, EmptyState, ErrorState, Input, Modal, Select, Table, Textarea } from '../../components'
+import { downloadBlob } from '../../utils/fileDownload'
 import { useDebounce } from '../../hooks/useDebounce'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { useAuthStore } from '../../store/authStore'
 import { parseApiError } from '../../utils/apiErrors'
 import { formatDateTime } from '../../utils/formatters'
 
-const RETURN_SESSION_KEY = 'superadmin_return_session'
-
 export function SuperAdminCafesPage() {
   useDocumentTitle('Cafes & Tenants — Super Admin')
   const navigate = useNavigate()
-  const { user: currentUser, token: currentToken, setSession } = useAuthStore()
+  const { user: currentUser, startImpersonation } = useAuthStore()
   const platformRole = currentUser?.platform_role || 'super_admin'
   const isSuper = platformRole === 'super_admin'
   const canSupport = platformRole === 'super_admin' || platformRole === 'support_admin'
@@ -231,17 +220,14 @@ export function SuperAdminCafesPage() {
     setBusyAction('impersonate')
     try {
       const res = await superAdminApi.impersonateCafeOwner(detailData.cafe.cafe_id)
-      try {
-        sessionStorage.setItem(
-          RETURN_SESSION_KEY,
-          JSON.stringify({ token: currentToken, user: currentUser }),
-        )
-      } catch {
-        // ignore storage error
-      }
-      setSession({ token: res.access_token, user: res.user, cafe: res.cafe, foodCourt: null })
-      toast.success(`Impersonating ${res.user.email}`)
-      navigate('/owner', { replace: true })
+      const targetPortal = startImpersonation({
+        token: res.access_token,
+        user: res.user,
+        cafe: res.cafe,
+        impersonatedBy: res.impersonated_by,
+      })
+      toast.success(`Viewing as ${res.cafe?.name || res.user.email}`)
+      navigate(targetPortal === 'stall' ? '/stall/console' : '/owner', { replace: true })
     } catch (err) {
       toast.error(parseApiError(err, 'Impersonation failed').message)
     } finally {
@@ -666,6 +652,26 @@ export function SuperAdminCafesPage() {
                       Impersonate Owner
                     </Button>
                   )}
+
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={async () => {
+                      try {
+                        const blob = await superAdminApi.downloadCafeQrPngBlob(cafe.cafe_id)
+                        downloadBlob(
+                          blob,
+                          `${cafe.outlet_type === 'stall' ? 'stall' : 'cafe'}-${cafe.cafe_id}-qr.png`,
+                        )
+                        toast.success('QR PNG downloaded')
+                      } catch (err) {
+                        toast.error(parseApiError(err, 'Failed to download QR').message)
+                      }
+                    }}
+                    leftIcon={<QrCode className="h-4 w-4" />}
+                  >
+                    QR PNG
+                  </Button>
 
                   <Button
                     size="sm"

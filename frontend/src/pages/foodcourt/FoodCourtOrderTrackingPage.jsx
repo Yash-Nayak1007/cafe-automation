@@ -11,19 +11,21 @@ import {
   Skeleton,
   Stepper,
 } from '../../components'
+import { OrderReadyAlertControls } from '../../components/customer/OrderReadyAlertControls'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { usePolling } from '../../hooks/usePolling'
 import { paymentService } from '../../services/paymentService'
 import { useFoodCourtCartStore } from '../../store/foodCourtCartStore'
 import { parseApiError } from '../../utils/apiErrors'
 import { formatCurrency, formatDateTime, formatTime } from '../../utils/formatters'
+import { triggerNativeReadyNotification } from '../../utils/notifications'
 import {
   canCustomerCancelOrder,
   ORDER_STATUS_FLOW,
   ORDER_STATUS_META,
   PAYMENT_STATUS_META,
 } from '../../utils/orderHelpers'
-import { playNewOrderChime } from '../../utils/sound'
+import { startReadyBuzzer } from '../../utils/sound'
 
 const TRACKING_STEPS = ORDER_STATUS_FLOW.map((status) => ({
   key: status,
@@ -43,6 +45,7 @@ export function FoodCourtOrderTrackingPage() {
   const [cancelling, setCancelling] = useState(false)
   const [gatewayStatus, setGatewayStatus] = useState(null)
   const [payingOnline, setPayingOnline] = useState(false)
+  const [readyAlert, setReadyAlert] = useState(null)
 
   useEffect(() => {
     let active = true
@@ -75,9 +78,22 @@ export function FoodCourtOrderTrackingPage() {
         )
         if (newlyReady.length > 0) {
           newlyReady.forEach((s) => seenReadyOrderIdsRef.current.add(s.order_id))
-          playNewOrderChime()
+          const first = newlyReady[0]
+          const tokenLabel = first.token_label || `#${first.order_id}`
+          const stallName = first.cafe_name || `Stall #${first.cafe_id}`
+          startReadyBuzzer()
+          triggerNativeReadyNotification({
+            title: 'Your Order is Ready!',
+            body: `Order ${tokenLabel} is ready at ${stallName}`,
+            orderId: first.order_id,
+          })
+          setReadyAlert({
+            tokenLabel,
+            stallName,
+            pickupCode: first.pickup_code || null,
+          })
           toast.success(
-            `Pickup Ready at ${newlyReady.map((s) => s.cafe_name).join(', ')}!`,
+            `Pickup Ready at ${newlyReady.map((s) => `${s.cafe_name} (${s.token_label || `#${s.order_id}`})`).join(', ')}!`,
             { duration: 6000 },
           )
         }
@@ -89,7 +105,7 @@ export function FoodCourtOrderTrackingPage() {
     }
   }, [foodCourtId, fcOrderId])
 
-  const { isRefreshing, lastUpdated, refreshNow } = usePolling(fetchOrder, 6000, {
+  const { isRefreshing, lastUpdated, refreshNow } = usePolling(fetchOrder, 5000, {
     enabled: !isTerminal,
     immediate: true,
   })
@@ -193,6 +209,17 @@ export function FoodCourtOrderTrackingPage() {
         </div>
       </div>
 
+      {/* Buzzer + Push Controls & Full-Screen Overlay */}
+      {!isTerminal && (
+        <OrderReadyAlertControls
+          orderIds={(fcOrder.sub_orders || [])
+            .filter((s) => !['served', 'cancelled'].includes(s.status))
+            .map((s) => s.order_id)}
+          readyAlert={readyAlert}
+          onDismissReadyAlert={() => setReadyAlert(null)}
+        />
+      )}
+
       {/* Ready Pickup Banner */}
       {readyStalls.length > 0 && (
         <div
@@ -205,7 +232,9 @@ export function FoodCourtOrderTrackingPage() {
             <p className="text-xs mt-0.5">
               Collect from counter:{' '}
               <strong>
-                {readyStalls.map((s) => `${s.cafe_name} (Token #${s.order_id})`).join(' • ')}
+                {readyStalls
+                  .map((s) => `${s.cafe_name} (${s.token_label || `#${s.order_id}`})`)
+                  .join(' • ')}
               </strong>
             </p>
           </div>
@@ -236,16 +265,17 @@ export function FoodCourtOrderTrackingPage() {
           <div className="flex flex-wrap items-center gap-2">
             {fcOrder.payment_status !== 'paid' &&
               fcOrder.status !== 'cancelled' &&
-              gatewayStatus?.live_checkout_ready && (
+              gatewayStatus?.configured && (
                 <Button
                   size="sm"
+                  variant="success"
                   loading={payingOnline}
                   onClick={handlePayOnline}
                   leftIcon={<CreditCard className="h-4 w-4" />}
                 >
                   {fcOrder.payment_status === 'failed'
                     ? 'Retry Online Payment'
-                    : `Pay Now (${formatCurrency(fcOrder.total, currency)})`}
+                    : `Pay now online (${formatCurrency(fcOrder.total, currency)})`}
                 </Button>
               )}
             <Link to={`/fc/${foodCourtId}/orders/${fcOrder.fc_order_id}/bill`}>
@@ -307,7 +337,19 @@ export function FoodCourtOrderTrackingPage() {
                       </Badge>
                     </div>
                     <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">
-                      Kitchen Token #{sub.order_id}
+                      Token:{' '}
+                      <strong className="font-black text-[#27160c] dark:text-[#f6efe4]">
+                        {sub.token_label || `#${sub.order_id}`}
+                      </strong>
+                      {sub.pickup_code ? (
+                        <>
+                          {' '}• Pickup Code:{' '}
+                          <strong className="font-black tracking-wider text-[#9c4a11] dark:text-[#fdba74]">
+                            {sub.pickup_code}
+                          </strong>{' '}
+                          (Show at counter)
+                        </>
+                      ) : null}
                       {sub.cuisine ? ` • ${sub.cuisine}` : ''}
                     </p>
                   </div>

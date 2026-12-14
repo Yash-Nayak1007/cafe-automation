@@ -3,6 +3,7 @@ from decimal import Decimal
 
 from sqlalchemy import (
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -10,6 +11,7 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
+    UniqueConstraint,
     func,
 )
 from app.extensions import db
@@ -30,6 +32,11 @@ class Order(db.Model):
             "payment_status IN ('pending', 'paid', 'failed')",
             name="ck_orders_payment_status",
         ),
+        CheckConstraint(
+            "payment_mode IN ('online', 'counter')",
+            name="ck_orders_payment_mode",
+        ),
+        UniqueConstraint("cafe_id", "token_date", "token_no", name="uq_orders_cafe_token_date_no"),
         Index("ix_orders_cafe_status_created", "cafe_id", "status", "created_at"),
     )
 
@@ -44,11 +51,21 @@ class Order(db.Model):
         index=True,
     )
     table_no = db.Column(String(50), nullable=True)
+    token_date = db.Column(Date, nullable=True, index=True)
+    token_no = db.Column(Integer, nullable=True)
+    token_label = db.Column(String(24), nullable=True, index=True)
+    pickup_code = db.Column(String(4), nullable=True)
+    payment_mode = db.Column(
+        String(20), nullable=False, default="counter", server_default="counter"
+    )
     customer_name = db.Column(String(150), nullable=True)
     customer_phone = db.Column(String(30), nullable=True)
     status = db.Column(String(20), nullable=False, default="pending", server_default="pending")
     subtotal = db.Column(Numeric(10, 2), nullable=False)
     discount_amount = db.Column(
+        Numeric(10, 2), nullable=False, default=Decimal("0.00"), server_default="0.00"
+    )
+    online_discount_amount = db.Column(
         Numeric(10, 2), nullable=False, default=Decimal("0.00"), server_default="0.00"
     )
     discount_code = db.Column(String(50), nullable=True)
@@ -60,6 +77,15 @@ class Order(db.Model):
     payment_method = db.Column(String(50), nullable=True)
     razorpay_order_id = db.Column(String(100), nullable=True)
     razorpay_payment_id = db.Column(String(100), nullable=True)
+    ready_at = db.Column(DateTime(timezone=True), nullable=True)
+    handed_over_at = db.Column(DateTime(timezone=True), nullable=True)
+    handed_over_by = db.Column(
+        Integer,
+        ForeignKey("users.user_id", name="fk_orders_handed_over_by_users", ondelete="SET NULL"),
+        nullable=True,
+    )
+    pickup_verify_attempts = db.Column(Integer, nullable=False, default=0, server_default="0")
+    pickup_verify_locked_until = db.Column(DateTime(timezone=True), nullable=True)
     created_at = db.Column(
         DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now()
     )
@@ -80,12 +106,15 @@ class Order(db.Model):
         order_by="OrderItem.order_item_id",
     )
 
-    def to_dict(self, include_items: bool = True) -> dict:
+    def to_dict(self, include_items: bool = True, include_pickup_code: bool = False) -> dict:
         data = {
             "order_id": self.order_id,
             "cafe_id": self.cafe_id,
             "fc_order_id": self.fc_order_id,
             "table_no": self.table_no,
+            "token_date": self.token_date.isoformat() if self.token_date else None,
+            "token_no": self.token_no,
+            "token_label": self.token_label,
             "customer_name": self.customer_name,
             "customer_phone": self.customer_phone,
             "status": self.status,
@@ -93,16 +122,27 @@ class Order(db.Model):
             "discount_amount": float(self.discount_amount)
             if self.discount_amount is not None
             else 0.0,
+            "online_discount_amount": float(self.online_discount_amount)
+            if self.online_discount_amount is not None
+            else 0.0,
             "discount_code": self.discount_code,
             "tax": float(self.tax) if self.tax is not None else 0.0,
             "total": float(self.total) if self.total is not None else 0.0,
             "payment_status": self.payment_status,
             "payment_method": self.payment_method,
+            "payment_mode": self.payment_mode or (
+                "online" if self.payment_method == "razorpay" else "counter"
+            ),
             "razorpay_order_id": self.razorpay_order_id,
             "razorpay_payment_id": self.razorpay_payment_id,
+            "ready_at": self.ready_at.isoformat() if self.ready_at else None,
+            "handed_over_at": self.handed_over_at.isoformat() if self.handed_over_at else None,
+            "handed_over_by": self.handed_over_by,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
+        if include_pickup_code:
+            data["pickup_code"] = self.pickup_code
         if include_items:
             data["items"] = [item.to_dict() for item in self.items]
         return data

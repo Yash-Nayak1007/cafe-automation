@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
-from flask import Blueprint, current_app, g, request
+from flask import Blueprint, Response, current_app, g, request
 from sqlalchemy import func, or_
 
 from app.extensions import db
@@ -21,7 +21,7 @@ from app.models.platform import (
     UserSession,
 )
 from app.models.user import User
-from app.routes.auth import issue_user_token
+from app.routes.auth import issue_user_token, superadmin_login_handler
 from app.schemas.food_court_schema import (
     FoodCourtStallAssignSchema,
     FoodCourtUpdateSchema,
@@ -59,6 +59,7 @@ from app.schemas.table_schema import (
     CafeTableUpdateSchema,
 )
 from app.services.food_court_service import build_food_court_reports
+from app.services.qr_service import build_cafe_qr_url, build_stall_qr_url, generate_qr_png_bytes
 from app.services.subscription_service import (
     assign_subscription,
     change_subscription_plan,
@@ -88,6 +89,7 @@ from app.utils.helpers import (
 )
 
 super_admin_bp = Blueprint("super_admin", __name__, url_prefix="/superadmin")
+super_admin_bp.add_url_rule("/login", view_func=superadmin_login_handler, methods=["POST"])
 
 sa_cafe_create_schema = SuperAdminCafeCreateSchema()
 sa_cafe_update_schema = SuperAdminCafeUpdateSchema()
@@ -239,6 +241,10 @@ def create_platform_cafe():
             lambda c: Cafe.query.filter_by(slug=c).first() is not None,
         )
 
+    resolved_fc_id = payload.get("food_court_id")
+    resolved_outlet_type = payload.get("outlet_type") or ("stall" if resolved_fc_id else "cafe")
+    resolved_prefix = (payload.get("token_prefix") or "A").strip().upper() or "A"
+
     cafe = Cafe(
         name=payload["cafe_name"],
         slug=cafe_slug,
@@ -250,7 +256,15 @@ def create_platform_cafe():
         logo_url=payload.get("logo_url"),
         currency=payload.get("currency", "INR"),
         tax_percent=payload.get("tax_percent", 5),
-        food_court_id=payload.get("food_court_id"),
+        food_court_id=resolved_fc_id,
+        outlet_type=resolved_outlet_type,
+        token_prefix=resolved_prefix,
+        online_incentive_type=payload.get("online_incentive_type") or "none",
+        online_incentive_value=payload.get("online_incentive_value") or 0,
+        online_incentive_cap=payload.get("online_incentive_cap"),
+        prioritise_paid_orders=True
+        if payload.get("prioritise_paid_orders") is None
+        else payload["prioritise_paid_orders"],
         is_active=True,
         is_open=True,
         status=payload.get("status", "active"),
@@ -323,6 +337,12 @@ def update_platform_cafe(cafe_id: int):
         "is_open",
         "block_customer_orders",
         "food_court_id",
+        "outlet_type",
+        "token_prefix",
+        "online_incentive_type",
+        "online_incentive_value",
+        "online_incentive_cap",
+        "prioritise_paid_orders",
         "feature_overrides",
     ):
         if field in payload:
@@ -553,7 +573,15 @@ def impersonate_cafe_owner(cafe_id: int):
     if owner is None:
         raise NotFoundError("No active owner account found for this cafe")
 
-    token = issue_user_token(owner, extra_claims={"impersonated_by": g.current_user.user_id})
+    impersonation_ttl = timedelta(minutes=30)
+    token = issue_user_token(
+        owner,
+        extra_claims={
+            "impersonated_by": g.current_user.user_id,
+            "is_impersonation": True,
+        },
+        expires_delta=impersonation_ttl,
+    )
     record_audit_log(
         actor=g.current_user,
         action="impersonate_owner",
@@ -569,7 +597,9 @@ def impersonate_cafe_owner(cafe_id: int):
         "token_type": "Bearer",
         "user": owner.to_dict(),
         "cafe": cafe.to_dict(),
+        "impersonated": True,
         "impersonated_by": g.current_user.user_id,
+        "expires_in_seconds": int(impersonation_ttl.total_seconds()),
     }, 200
 
 
@@ -726,6 +756,9 @@ def add_food_court_stall(fc_id: int):
         raise ConflictError("Cafe is already assigned to another food court")
 
     cafe.food_court_id = fc.food_court_id
+    cafe.outlet_type = "stall"
+    if payload.get("token_prefix"):
+        cafe.token_prefix = payload["token_prefix"].strip().upper()
     if payload.get("cuisine") is not None:
         cafe.cuisine = payload["cuisine"]
     if payload.get("logo_url") is not None:
@@ -744,6 +777,30 @@ def add_food_court_stall(fc_id: int):
     return {"stall": cafe.to_dict()}, 201
 
 
+@super_admin_bp.get("/cafes/<int:cafe_id>/qr/png")
+@platform_role_required("super_admin", "support_admin", "billing_admin")
+def download_platform_cafe_qr_png(cafe_id: int):
+    cafe = Cafe.query.filter_by(cafe_id=cafe_id).first()
+    if cafe is None:
+        raise NotFoundError("Cafe or stall not found")
+    base = _frontend_base_url()
+    qr_url = (
+        build_stall_qr_url(base, cafe.cafe_id)
+        if cafe.is_stall
+        else build_cafe_qr_url(base, cafe.cafe_id)
+    )
+    png_bytes = generate_qr_png_bytes(qr_url)
+    prefix = "stall" if cafe.is_stall else "cafe"
+    return Response(
+        png_bytes,
+        mimetype="image/png",
+        headers={
+            "Content-Disposition": f'attachment; filename="{prefix}-{cafe.cafe_id}-qr.png"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
 @super_admin_bp.delete("/food-courts/<int:fc_id>/stalls/<int:cafe_id>")
 @platform_role_required("super_admin")
 def remove_food_court_stall(fc_id: int, cafe_id: int):
@@ -751,6 +808,7 @@ def remove_food_court_stall(fc_id: int, cafe_id: int):
     if cafe is None:
         raise NotFoundError("Stall not found in this food court")
     cafe.food_court_id = None
+    cafe.outlet_type = "cafe"
     record_audit_log(
         actor=g.current_user,
         action="remove_food_court_stall",

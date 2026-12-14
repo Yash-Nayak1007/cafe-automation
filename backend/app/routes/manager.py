@@ -10,6 +10,7 @@ from app.models.menu_item import MenuItem
 from app.models.order import Order, OrderItem
 from app.models.user import User
 from app.routes.admin import register_shared_routes
+from app.routes.auth import manager_login_handler
 from app.routes.owner import (
     create_discount_handler,
     get_discount_handler,
@@ -18,6 +19,7 @@ from app.routes.owner import (
 )
 from app.schemas.order_schema import VALID_ORDER_STATUSES
 from app.schemas.user_schema import UserActiveSchema
+from app.services.order_service import sort_orders_for_queue
 from app.utils.decorators import role_required
 from app.utils.error_handlers import BadRequestError, ConflictError, ForbiddenError, NotFoundError
 from app.utils.helpers import get_json_body, parse_pagination, quantize_money
@@ -153,13 +155,14 @@ def manager_orders_queue():
         query = query.filter(Order.status == status_clean)
 
     total = query.count()
-    orders = (
-        query.options(joinedload(Order.items).joinedload(OrderItem.addons))
-        .order_by(Order.created_at.asc(), Order.order_id.asc())
-        .limit(limit)
-        .offset(offset)
-        .all()
+    all_matching = query.options(joinedload(Order.items).joinedload(OrderItem.addons)).all()
+    prioritise_paid = bool(
+        True
+        if getattr(g.current_cafe, "prioritise_paid_orders", None) is None
+        else g.current_cafe.prioritise_paid_orders
     )
+    sorted_orders = sort_orders_for_queue(all_matching, prioritise_paid)
+    orders = sorted_orders[offset : offset + limit]
     return {
         "orders": [o.to_dict(include_items=True) for o in orders],
         "total": total,
@@ -218,4 +221,5 @@ register_shared_routes(
     include_cafe_patch=False,
     users_prefix="/staff",
     allow_user_write=False,
+    login_view_func=manager_login_handler,
 )

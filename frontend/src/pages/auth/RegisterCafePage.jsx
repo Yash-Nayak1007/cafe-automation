@@ -1,20 +1,19 @@
 import { useState } from 'react'
 import { ArrowRight, Coffee, Store } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { authApi } from '../../api'
 import { Button, Input, Select, Textarea, ThemeToggle } from '../../components'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { useAuthStore } from '../../store/authStore'
 import { parseApiError } from '../../utils/apiErrors'
-import { getHomeRouteForRole } from '../../utils/roleRouting'
 
 const CURRENCY_OPTIONS = ['INR', 'USD', 'EUR', 'GBP', 'AUD', 'CAD', 'SGD']
 
 export function RegisterCafePage() {
   useDocumentTitle('Register Cafe')
   const navigate = useNavigate()
-  const { token, user, setSession } = useAuthStore()
+  const loginToPortal = useAuthStore((s) => s.loginToPortal)
 
   const [form, setForm] = useState({
     cafe_name: '',
@@ -31,10 +30,6 @@ export function RegisterCafePage() {
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState('')
   const [fieldErrors, setFieldErrors] = useState({})
-
-  if (token && user?.role) {
-    return <Navigate to={getHomeRouteForRole(user.role)} replace />
-  }
 
   const updateField = (key, value) => {
     setForm((prev) => ({ ...prev, [key]: value }))
@@ -79,7 +74,12 @@ export function RegisterCafePage() {
       if (form.address.trim()) payload.address = form.address.trim()
 
       const data = await authApi.registerCafe(payload)
-      setSession({
+      if (data.pending_approval) {
+        toast.success(data.message || 'Cafe registered and awaiting admin approval.')
+        navigate('/owner/login', { replace: true })
+        return
+      }
+      loginToPortal('owner', {
         token: data.access_token,
         user: data.user,
         cafe: data.cafe,

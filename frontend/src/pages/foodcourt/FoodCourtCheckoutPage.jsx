@@ -40,7 +40,7 @@ export function FoodCourtCheckoutPage() {
   const [customerName, setCustomerName] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
   const [tableInput, setTableInput] = useState(tableNo || '')
-  const [paymentChoice, setPaymentChoice] = useState('counter')
+  const [paymentChoice, setPaymentChoice] = useState('razorpay')
 
   const [quote, setQuote] = useState(null)
   const [quoteLoading, setQuoteLoading] = useState(false)
@@ -71,7 +71,10 @@ export function FoodCourtCheckoutPage() {
     setQuoteError('')
     try {
       const stalls = buildFcQuotePayload(items, discountCodes, stallNotes)
-      const res = await foodCourtApi.quoteOrder(foodCourtId, { stalls })
+      const res = await foodCourtApi.quoteOrder(foodCourtId, {
+        stalls,
+        payment_mode: paymentChoice === 'razorpay' ? 'online' : 'counter',
+      })
       setQuote(res.quote)
     } catch (err) {
       setQuoteError(parseApiError(err, 'Failed to get combined food court quote').message)
@@ -79,7 +82,7 @@ export function FoodCourtCheckoutPage() {
     } finally {
       setQuoteLoading(false)
     }
-  }, [foodCourtId, items, discountCodes, stallNotes])
+  }, [foodCourtId, items, discountCodes, stallNotes, paymentChoice])
 
   useEffect(() => {
     let active = true
@@ -138,6 +141,7 @@ export function FoodCourtCheckoutPage() {
         customer_name: customerName.trim(),
         customer_phone: customerPhone.trim(),
         payment_method: paymentChoice === 'razorpay' ? 'razorpay' : 'counter',
+        payment_mode: paymentChoice === 'razorpay' ? 'online' : 'counter',
         stalls,
       })
 
@@ -333,54 +337,71 @@ export function FoodCourtCheckoutPage() {
             error={fieldErrors.table_no}
           />
 
-          <div className="space-y-2.5">
+          <div className="space-y-3">
             <p className="text-sm font-semibold text-[#3d2415] dark:text-[#ebdcca]">
               Single Payment Method (All Stalls)
             </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-3">
               <button
                 type="button"
-                onClick={() => setPaymentChoice('counter')}
-                className={`flex items-start gap-3 rounded-xl border p-3.5 text-left cursor-pointer ${
-                  paymentChoice === 'counter'
-                    ? 'border-[#9c4a11] bg-[#fff7ed] dark:border-[#b85d19] dark:bg-[#332012]'
-                    : 'border-[#e5d5c1] dark:border-[#433227]'
+                onClick={() => setPaymentChoice('razorpay')}
+                className={`w-full flex items-start gap-3.5 rounded-2xl border-2 p-4 text-left cursor-pointer transition-all ${
+                  paymentChoice === 'razorpay'
+                    ? 'border-[#16a34a] bg-[#f0fdf4] dark:border-[#22c55e] dark:bg-[#132a1b] shadow-sm'
+                    : 'border-[#e5d5c1] dark:border-[#433227] hover:border-[#9c4a11]'
                 }`}
               >
-                <Wallet className="h-5 w-5 text-[#9c4a11] shrink-0 mt-0.5" />
-                <div>
-                  <p className="text-sm font-bold">Pay at Counter</p>
-                  <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">
-                    Single settlement at Food Court desk
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#16a34a] text-white shrink-0 mt-0.5">
+                  <CreditCard className="h-5 w-5" />
+                </div>
+                <div className="flex-1 space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className="text-base font-bold text-[#14532d] dark:text-[#dcfce7]">
+                        Pay online (UPI/Card)
+                      </p>
+                      <Badge tone="success">Recommended</Badge>
+                      {gatewayStatus?.environment === 'test' && (
+                        <Badge tone="info">Razorpay Test</Badge>
+                      )}
+                    </div>
+                    {Number(quote?.online_savings) > 0 && (
+                      <Badge tone="success">
+                        Save {formatCurrency(quote.online_savings, currency)}
+                      </Badge>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold text-[#166534] dark:text-[#86efac]">
+                    <span className="rounded-full bg-[#dcfce7] dark:bg-[#1e3f29] px-2.5 py-0.5">
+                      Skip the counter queue
+                    </span>
+                    <span className="rounded-full bg-[#dcfce7] dark:bg-[#1e3f29] px-2.5 py-0.5">
+                      Faster pickup
+                    </span>
+                    <span className="rounded-full bg-[#dcfce7] dark:bg-[#1e3f29] px-2.5 py-0.5">
+                      Instant token
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#3d2415] dark:text-[#d6c2b0]">
+                    One checkout across all stalls
                   </p>
                 </div>
               </button>
 
               <button
                 type="button"
-                onClick={() => setPaymentChoice('razorpay')}
-                className={`flex items-start gap-3 rounded-xl border p-3.5 text-left cursor-pointer ${
-                  paymentChoice === 'razorpay'
-                    ? 'border-[#9c4a11] bg-[#fff7ed] dark:border-[#b85d19] dark:bg-[#332012]'
-                    : 'border-[#e5d5c1] dark:border-[#433227]'
+                onClick={() => setPaymentChoice('counter')}
+                className={`w-full flex items-start gap-3 rounded-xl border border-dashed p-3.5 text-left cursor-pointer transition-colors ${
+                  paymentChoice === 'counter'
+                    ? 'border-[#9c4a11] bg-[#fff7ed] dark:border-[#b85d19] dark:bg-[#2d1f15]'
+                    : 'border-[#dbc2a3] dark:border-[#433227] opacity-85 hover:opacity-100'
                 }`}
               >
-                <CreditCard className="h-5 w-5 text-[#9c4a11] shrink-0 mt-0.5" />
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <p className="text-sm font-bold">Online Payment (Razorpay)</p>
-                    {gatewayStatus?.live_checkout_ready ? (
-                      <Badge tone="success">
-                        {gatewayStatus.environment === 'test' ? 'Test Mode' : 'Live'}
-                      </Badge>
-                    ) : gatewayStatus?.mock_mode ? (
-                      <Badge tone="info">Mock Mode</Badge>
-                    ) : gatewayStatus && !gatewayStatus.configured ? (
-                      <Badge tone="warning">Unavailable</Badge>
-                    ) : null}
-                  </div>
-                  <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">
-                    One payment split across stalls
+                <Wallet className="h-5 w-5 text-[#845a3a] shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-sm font-semibold">Pay at counter</p>
+                  <p className="text-xs text-[#6d472c] dark:text-[#bc9e82]">
+                    Pay when you collect
                   </p>
                 </div>
               </button>
@@ -396,8 +417,10 @@ export function FoodCourtCheckoutPage() {
             leftIcon={<CheckCircle2 className="h-5 w-5" />}
           >
             {paymentChoice === 'razorpay'
-              ? `Place Order & Pay ${quote ? formatCurrency(quote.total, currency) : ''}`
-              : `Place Combined Order • ${quote ? formatCurrency(quote.total, currency) : ''}`}
+              ? quote && Number(quote.online_savings) > 0
+                ? `Pay ${formatCurrency(quote.online_total, currency)} online and save ${formatCurrency(quote.online_savings, currency)}`
+                : `Pay ${quote ? formatCurrency(quote.total, currency) : ''} online`
+              : `Place Combined Order (Pay at Counter • ${quote ? formatCurrency(quote.total, currency) : ''})`}
           </Button>
         </form>
 

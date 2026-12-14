@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, Outlet, useParams, useSearchParams } from 'react-router-dom'
+import { Link, Outlet, useSearchParams } from 'react-router-dom'
 import { customerApi } from '../../api'
 import { Button, ErrorState, Skeleton } from '../../components'
 import { CustomerLayout } from '../../layouts/CustomerLayout'
 import { useCartStore } from '../../store/cartStore'
 import { parseApiError } from '../../utils/apiErrors'
+import { useOutletRouteContext } from '../../utils/customerPaths'
 
 export function CustomerRouteShell() {
-  const { cafeId } = useParams()
+  const { cafeId, isStallRoute, basePath } = useOutletRouteContext()
   const [searchParams] = useSearchParams()
   const tableParam = searchParams.get('table') || searchParams.get('table_no')
   const initCafeContext = useCartStore((s) => s.initCafeContext)
@@ -84,7 +85,21 @@ export function CustomerRouteShell() {
               {cafe.table_message || 'This table QR code is currently disabled. Please verify your table number at checkout.'}
             </div>
           )}
-          <Outlet context={{ cafe, setCafe }} />
+          {cafe?.outlet_type === 'stall' && cafe?.food_court_id && (
+            <div className="no-print flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] px-3.5 py-2 text-xs">
+              <span className="text-[#6d472c] dark:text-[#d6c2b0]">
+                Ordering directly from <strong>{cafe.name}</strong>
+                {cafe.food_court?.name ? ` (${cafe.food_court.name})` : ''}
+              </span>
+              <Link
+                to={`/fc/${cafe.food_court_id}`}
+                className="font-bold text-[#9c4a11] hover:underline dark:text-[#fdba74]"
+              >
+                Explore other stalls →
+              </Link>
+            </div>
+          )}
+          <Outlet context={{ cafe, setCafe, basePath, isStallRoute }} />
         </div>
       )}
     </CustomerLayout>

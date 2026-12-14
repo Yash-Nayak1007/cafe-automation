@@ -47,12 +47,18 @@ npm run dev
 
 Open `http://localhost:5173`.
 
-### 4. Production Build & Lint
+### 4. Tests, Production Build, Lint & Capacitor Android
 
 ```bash
+npm test
 npm run lint
 npm run build
+npx cap sync android
 ```
+
+Key mobile & PWA configuration:
+- **Camera Scanner (`/scan`)**: Netlify `netlify.toml` and `public/_headers` configure `Permissions-Policy: camera=(self)`. Android uses `@capacitor-mlkit/barcode-scanning` (`CAMERA` permission in `android/app/src/main/AndroidManifest.xml`); Web uses HTTPS `getUserMedia` + `html5-qrcode` + file upload + manual link entry.
+- **Ready Alerts (`public/sw.js`)**: Supports VAPID Web Push, in-page 5-second polling buzzer + vibration, and Capacitor `@capacitor/push-notifications` + `@capacitor/local-notifications`. On iOS Safari, Web Push requires adding the site to the Home Screen first.
 
 ---
 
@@ -60,9 +66,10 @@ npm run build
 
 | Interface | Routes | Allowed Roles |
 | :--- | :--- | :--- |
-| **Customer (Public)** | `/`, `/scan`, `/c/:cafeId/menu?table=<no>`, `/c/:cafeId/checkout`, `/c/:cafeId/orders`, `/c/:cafeId/orders/:orderId`, `/c/:cafeId/orders/:orderId/bill` | Public (no login) |
-| **Food Court Customer (Public)** | `/fc/:foodCourtId?table=<no>`, `/fc/:foodCourtId/checkout`, `/fc/:foodCourtId/orders`, `/fc/:foodCourtId/orders/:fcOrderId`, `/fc/:foodCourtId/orders/:fcOrderId/bill` | Public (no login) |
-| **Authentication** | `/login`, `/register`, `/change-password` | Public (`/login`, `/register`), Authenticated (`/change-password`) |
+| **Customer (Public Cafe)** | `/`, `/scan`, `/c/:cafeId/menu?table=<no>`, `/c/:cafeId/checkout`, `/c/:cafeId/orders`, `/c/:cafeId/orders/:orderId`, `/c/:cafeId/orders/:orderId/bill` | Public (no login) |
+| **Customer (Public Food Court & Stall)** | `/s/:stallId/*` (per-stall menu/checkout/tracking/bill), `/fc/:foodCourtId?table=<no>`, `/fc/:foodCourtId/checkout`, `/fc/:foodCourtId/orders`, `/fc/:foodCourtId/orders/:fcOrderId`, `/fc/:foodCourtId/orders/:fcOrderId/bill`, `/fc/:foodCourtId/display` (TV ready board) | Public (no login) |
+| **Authentication & Portal Logins** | `/login`, `/superadmin/login`, `/owner/login`, `/manager/login`, `/stall/login`, `/foodcourt/manage/login`, `/kitchen/login`, `/register`, `/change-password` | Portal-isolated login & password routes |
+| **Stall Console** | `/stall/console` | `owner`, `staff` (`cafe.outlet_type === 'stall'`) |
 | **Kitchen Display** | `/kitchen` | `staff`, `manager`, `owner` |
 | **Manager Dashboard** | `/manager`, `/manager/orders`, `/manager/menu`, `/manager/discounts`, `/manager/qr`, `/manager/staff`, `/manager/settings` | `manager`, `owner` |
 | **Owner Portal** | `/owner`, `/owner/orders`, `/owner/menu`, `/owner/discounts`, `/owner/qr`, `/owner/staff`, `/owner/settings` | `owner` |
@@ -110,8 +117,12 @@ npm run build
 - `OwnerSettingsPage`: `GET /owner/cafe`, `PATCH /owner/cafe`
 - `OwnerQrPage` & `ManagerQrPage`: `GET/POST/PATCH/DELETE /:prefix/tables`, `POST /:prefix/tables/bulk`
 
-### Food Court Customer (`/fc/:foodCourtId/*`) & QR Scanner (`/scan`)
-- `ScanQrPage`: In-app `html5-qrcode` camera scanner with URL validation and routing to `/c/:cafeId/menu?table=` or `/fc/:foodCourtId?table=`
+### Food Court Customer (`/fc/:foodCourtId/*`), Stall Customer (`/s/:stallId/*`), Stall Console (`/stall/console`) & QR Scanner (`/scan`)
+- `ScanQrPage` (`/scan`): Native `@capacitor-mlkit/barcode-scanning` on Android (`Capacitor.isNativePlatform()`), web HTTPS pre-flight + `getUserMedia` permission handling + `html5-qrcode` fallback (`facingMode: { ideal: 'environment' }`, `<video playsinline muted>`, StrictMode cleanup), QR image upload, and manual URL/code entry validating `/c/...`, `/s/...`, and `/fc/...` routes.
+- `StallCustomer` (`/s/:stallId/*`): Reuses `CustomerMenuPage`, `CustomerCheckoutPage`, `OrderLookupPage`, `OrderTrackingPage`, and `BillPage` with online payment benefits preselected (`Pay online (UPI/Card)`), server incentive savings, optional table field, persistent `"Pay now online"` counter button, `"Explore other stalls"` link to `/fc/:foodCourtId`, token + 4-digit pickup code, Web Push (`public/sw.js`), Capacitor push/local fallback, and 5s-polling looping buzzer (`OrderReadyAlertControls`).
+- `StallConsolePage` (`/stall/console`): Single-page 5-tab console (`Orders`, `Handover`, `Menu`, `Today`, `Staff`) via `/stall/*` endpoints (`GET /stall/orders/queue`, `POST /stall/orders/verify-pickup`, `PATCH /stall/orders/<id>/handover`, `GET /stall/today`, `GET /stall/qr`, `GET /stall/qr/png`, `GET/POST/PATCH/DELETE /stall/staff`).
+- `FoodCourtDisplayPage` (`/fc/:foodCourtId/display`): Full-screen public TV board polling `GET /foodcourt/:id/display` for ready tokens per stall with sound alert on new entries.
+- **Session Isolation**: Auth sessions use per-portal keys (`sessionStorage` for `cafe_auth_superadmin` & `cafe_auth_impersonation`, `localStorage` for `cafe_auth_owner`, `cafe_auth_manager`, `cafe_auth_stall`, `cafe_auth_fc_manager`, `cafe_auth_kitchen`), validating `GET /auth/me` role against the active route prefix on every reload and isolating cross-tab `storage` events.
 - `FoodCourtMenuPage`, `FoodCourtCheckoutPage`, `FoodCourtOrderLookupPage`, `FoodCourtOrderTrackingPage`, `FoodCourtBillPage`: `foodCourtApi` (`GET /foodcourt`, `GET /foodcourt/:id`, `GET /foodcourt/:id/menu`, `POST /foodcourt/:id/orders/quote`, `POST /foodcourt/:id/orders`, `POST /foodcourt/:id/payments/razorpay/*`, `GET /foodcourt/:id/orders*`, `POST .../cancel`)
 
 ### Food Court Manager (`/foodcourt/manage/*`)

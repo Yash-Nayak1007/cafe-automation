@@ -22,6 +22,10 @@ def create_app(config_name: str | None = None) -> Flask:
 
     app = Flask(__name__)
     app.config.from_object(config_cls)
+    if selected_config == "testing":
+        test_db_url = os.getenv("TEST_DATABASE_URL")
+        if test_db_url:
+            app.config["SQLALCHEMY_DATABASE_URI"] = test_db_url
     app.config["_ENV_FILE_PATH"] = str(env_path)
 
     # In development, refresh from .env so Werkzeug reloader picks up .env edits
@@ -41,6 +45,12 @@ def create_app(config_name: str | None = None) -> Flask:
             app.config["CORS_ORIGINS"] = _parse_origins(env_vals["CORS_ORIGINS"])
         if "FRONTEND_URL" in env_vals and env_vals["FRONTEND_URL"]:
             app.config["FRONTEND_URL"] = env_vals["FRONTEND_URL"].rstrip("/")
+        if "VAPID_PUBLIC_KEY" in env_vals and env_vals["VAPID_PUBLIC_KEY"] is not None:
+            app.config["VAPID_PUBLIC_KEY"] = env_vals["VAPID_PUBLIC_KEY"]
+        if "VAPID_PRIVATE_KEY" in env_vals and env_vals["VAPID_PRIVATE_KEY"] is not None:
+            app.config["VAPID_PRIVATE_KEY"] = env_vals["VAPID_PRIVATE_KEY"]
+        if "VAPID_SUBJECT" in env_vals and env_vals["VAPID_SUBJECT"] is not None:
+            app.config["VAPID_SUBJECT"] = env_vals["VAPID_SUBJECT"]
     app.json.sort_keys = False
 
     # Initialize extensions
@@ -63,6 +73,7 @@ def create_app(config_name: str | None = None) -> Flask:
         food_court_bp,
         manager_bp,
         owner_bp,
+        stall_bp,
         super_admin_bp,
     )
 
@@ -73,6 +84,7 @@ def create_app(config_name: str | None = None) -> Flask:
     app.register_blueprint(manager_bp)
     app.register_blueprint(customer_bp)
     app.register_blueprint(food_court_bp)
+    app.register_blueprint(stall_bp)
     app.register_blueprint(super_admin_bp)
 
     register_error_handlers(app)

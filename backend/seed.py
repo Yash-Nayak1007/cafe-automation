@@ -24,7 +24,7 @@ def _ensure_plans() -> list[Plan]:
             "description": "Ideal for single-outlet cafes starting QR table ordering.",
             "price_monthly": Decimal("999.00"),
             "price_yearly": Decimal("9990.00"),
-            "limits": {"max_items": 25, "max_staff": 5, "max_outlets": 1},
+            "limits": {"max_items": 25, "max_staff": 5, "max_outlets": 1, "max_stall_users": 3, "max_stall_owners": 1},
             "feature_flags": {"qr_ordering": True, "discounts": True, "analytics": True, "food_court": False},
             "trial_days": 14,
             "commission_percent": Decimal("2.00"),
@@ -35,7 +35,7 @@ def _ensure_plans() -> list[Plan]:
             "description": "Higher catalog and staff limits with advanced cafe analytics.",
             "price_monthly": Decimal("2499.00"),
             "price_yearly": Decimal("24990.00"),
-            "limits": {"max_items": 100, "max_staff": 20, "max_outlets": 3},
+            "limits": {"max_items": 100, "max_staff": 20, "max_outlets": 3, "max_stall_users": 3, "max_stall_owners": 1},
             "feature_flags": {"qr_ordering": True, "discounts": True, "analytics": True, "food_court": True},
             "trial_days": 14,
             "commission_percent": Decimal("1.50"),
@@ -46,7 +46,7 @@ def _ensure_plans() -> list[Plan]:
             "description": "Unlimited catalog and staff for high-volume chains & food courts.",
             "price_monthly": Decimal("5999.00"),
             "price_yearly": Decimal("59990.00"),
-            "limits": {"max_items": 1000, "max_staff": 200, "max_outlets": 25},
+            "limits": {"max_items": 1000, "max_staff": 200, "max_outlets": 25, "max_stall_users": 5, "max_stall_owners": 1},
             "feature_flags": {"qr_ordering": True, "discounts": True, "analytics": True, "food_court": True},
             "trial_days": 30,
             "commission_percent": Decimal("1.00"),
@@ -325,10 +325,12 @@ def _ensure_food_court(growth_plan: Plan) -> FoodCourt:
         {
             "name": "Chai & Samosa Express",
             "slug": "chai-samosa-express",
+            "token_prefix": "A",
             "owner_name": "Vikram Joshi",
             "owner_email": "stall1@metrofc.local",
-            "staff_email": "kitchen1@metrofc.local",
+            "staff_emails": [("kitchen1@metrofc.local", "Ramesh Tea Master"), ("counter1@metrofc.local", "Priya Counter")],
             "cuisine": "Chai & Street Snacks",
+            "incentive": ("flat", Decimal("10.00"), None),
             "categories": [
                 (
                     "Chai & Coolers",
@@ -349,10 +351,12 @@ def _ensure_food_court(growth_plan: Plan) -> FoodCourt:
         {
             "name": "Bombay Burger Co.",
             "slug": "bombay-burger-co",
+            "token_prefix": "B",
             "owner_name": "Neha Kapoor",
             "owner_email": "stall2@metrofc.local",
-            "staff_email": "kitchen2@metrofc.local",
+            "staff_emails": [("kitchen2@metrofc.local", "Sanjay Grill"), ("counter2@metrofc.local", "Asha Counter")],
             "cuisine": "Gourmet Burgers & Fries",
+            "incentive": ("percent", Decimal("5.00"), Decimal("25.00")),
             "categories": [
                 (
                     "Burgers",
@@ -372,10 +376,12 @@ def _ensure_food_court(growth_plan: Plan) -> FoodCourt:
         {
             "name": "Noodle Bowl Kitchen",
             "slug": "noodle-bowl-kitchen",
+            "token_prefix": "C",
             "owner_name": "Arjun Menon",
             "owner_email": "stall3@metrofc.local",
-            "staff_email": "kitchen3@metrofc.local",
+            "staff_emails": [("kitchen3@metrofc.local", "Deepak Wok")],
             "cuisine": "Asian Wok & Bowls",
+            "incentive": ("percent", Decimal("5.00"), Decimal("20.00")),
             "categories": [
                 (
                     "Wok Bowls",
@@ -392,14 +398,156 @@ def _ensure_food_court(growth_plan: Plan) -> FoodCourt:
                 ),
             ],
         },
+        {
+            "name": "South Filter & Dosa Hub",
+            "slug": "south-filter-dosa-hub",
+            "token_prefix": "D",
+            "owner_name": "Lakshmi Narayanan",
+            "owner_email": "stall4@metrofc.local",
+            "staff_emails": [("kitchen4@metrofc.local", "Karthik Dosa Master"), ("counter4@metrofc.local", "Meera Desk")],
+            "cuisine": "South Indian Tiffins",
+            "incentive": ("flat", Decimal("15.00"), None),
+            "categories": [
+                (
+                    "Crispy Dosas",
+                    [
+                        ("Mysore Masala Dosa", "Ghee-roasted dosa with red garlic chutney and potato masala.", Decimal("140.00"), True, [("Regular", Decimal("140.00"), True), ("Ghee Roast", Decimal("170.00"), False)]),
+                        ("Idli Vada Combo", "Two fluffy idlis with crispy medu vada and sambar.", Decimal("95.00"), True, []),
+                    ],
+                ),
+                (
+                    "Filter Coffee",
+                    [
+                        ("Madras Filter Coffee", "Traditional brass dabarah decoction coffee.", Decimal("55.00"), True, []),
+                    ],
+                ),
+            ],
+        },
+        {
+            "name": "Tandoor Wraps & Rolls",
+            "slug": "tandoor-wraps-rolls",
+            "token_prefix": "E",
+            "owner_name": "Harpreet Singh",
+            "owner_email": "stall5@metrofc.local",
+            "staff_emails": [("kitchen5@metrofc.local", "Gurpreet Grill")],
+            "cuisine": "Kathi Rolls & Kebabs",
+            "incentive": ("none", Decimal("0.00"), None),
+            "categories": [
+                (
+                    "Kathi Rolls",
+                    [
+                        ("Paneer Tikka Roll", "Charred malai paneer wrapped in flaky paratha.", Decimal("165.00"), True, []),
+                        ("Double Chicken Tikka Roll", "Smoky tandoori chicken skewers with mint chutney.", Decimal("210.00"), False, []),
+                    ],
+                ),
+            ],
+        },
+        {
+            "name": "Napoli Woodfire Slice",
+            "slug": "napoli-woodfire-slice",
+            "token_prefix": "F",
+            "owner_name": "Rohan D'Souza",
+            "owner_email": "stall6@metrofc.local",
+            "staff_emails": [("kitchen6@metrofc.local", "Anil Baker"), ("counter6@metrofc.local", "Simran Front")],
+            "cuisine": "Artisan Pizzas & Pasta",
+            "incentive": ("percent", Decimal("10.00"), Decimal("40.00")),
+            "categories": [
+                (
+                    "Woodfire Pizzas",
+                    [
+                        ("Margherita Fresh Basil", "San Marzano tomato sauce with buffalo mozzarella.", Decimal("220.00"), True, [("8-inch Personal", Decimal("220.00"), True), ("11-inch Medium", Decimal("340.00"), False)]),
+                        ("Penne Arrabbiata", "Spicy garlic tomato sauce pasta with herb focaccia.", Decimal("210.00"), True, []),
+                    ],
+                ),
+            ],
+        },
+        {
+            "name": "Biryani Handi Corner",
+            "slug": "biryani-handi-corner",
+            "token_prefix": "G",
+            "owner_name": "Imran Siddiqui",
+            "owner_email": "stall7@metrofc.local",
+            "staff_emails": [("kitchen7@metrofc.local", "Tariq Dum Chef"), ("counter7@metrofc.local", "Zoya Counter")],
+            "cuisine": "Hyderabadi Dum Biryani",
+            "incentive": ("flat", Decimal("20.00"), None),
+            "categories": [
+                (
+                    "Dum Biryani",
+                    [
+                        ("Subz Dum Biryani", "Aged basmati cooked with saffron and seasonal veggies.", Decimal("210.00"), True, []),
+                        ("Hyderabadi Chicken Dum Biryani", "Slow-sealed dum chicken biryani with mirchi ka salan.", Decimal("275.00"), False, [("Regular Handi", Decimal("275.00"), True), ("Boneless Special", Decimal("325.00"), False)]),
+                    ],
+                ),
+            ],
+        },
+        {
+            "name": "Fresh Press & Smoothies",
+            "slug": "fresh-press-smoothies",
+            "token_prefix": "H",
+            "owner_name": "Pooja Verma",
+            "owner_email": "stall8@metrofc.local",
+            "staff_emails": [("kitchen8@metrofc.local", "Kiran Juice Bar")],
+            "cuisine": "Cold-Pressed Juices & Shakes",
+            "incentive": ("percent", Decimal("5.00"), Decimal("15.00")),
+            "categories": [
+                (
+                    "Cold-Pressed & Shakes",
+                    [
+                        ("Valencia Orange Cold Press", "100% cold-pressed fresh oranges, zero added sugar.", Decimal("135.00"), True, []),
+                        ("Belgian Dark Chocolate Shake", "Thick spun cocoa shake.", Decimal("165.00"), True, []),
+                    ],
+                ),
+            ],
+        },
+        {
+            "name": "Green Bowl Salad Co.",
+            "slug": "green-bowl-salad-co",
+            "token_prefix": "I",
+            "owner_name": "Divya Nair",
+            "owner_email": "stall9@metrofc.local",
+            "staff_emails": [("kitchen9@metrofc.local", "Nitin Prep"), ("counter9@metrofc.local", "Riya Packing")],
+            "cuisine": "Protein Bowls & Salads",
+            "incentive": ("flat", Decimal("15.00"), None),
+            "categories": [
+                (
+                    "Signature Bowls",
+                    [
+                        ("Falafel & Hummus Quinoa Bowl", "Crispy chickpea falafel with roasted veggies & tahini.", Decimal("240.00"), True, []),
+                        ("Herb Grilled Chicken Salad", "Charred protein over crisp romaine & parmesan.", Decimal("265.00"), False, []),
+                    ],
+                ),
+            ],
+        },
+        {
+            "name": "Belgian Waffle & Gelato",
+            "slug": "belgian-waffle-gelato",
+            "token_prefix": "J",
+            "owner_name": "Sana Mirza",
+            "owner_email": "stall10@metrofc.local",
+            "staff_emails": [("kitchen10@metrofc.local", "Farhan Pastry")],
+            "cuisine": "Desserts, Waffles & Gelato",
+            "incentive": ("percent", Decimal("10.00"), Decimal("30.00")),
+            "categories": [
+                (
+                    "Waffles & Sundaes",
+                    [
+                        ("Triple Chocolate Belgian Waffle", "Warm crispy waffle drizzled with dark & milk fudge.", Decimal("175.00"), True, []),
+                        ("Salted Caramel Gelato Cup", "Two artisanal scoops topped with roasted almonds.", Decimal("145.00"), True, []),
+                    ],
+                ),
+            ],
+        },
     ]
 
     now = datetime.now(timezone.utc)
     for spec in stalls_spec:
         stall = Cafe.query.filter_by(slug=spec["slug"]).first()
+        inc_type, inc_val, inc_cap = spec["incentive"]
         if stall is None:
             stall = Cafe(
                 food_court_id=fc.food_court_id,
+                outlet_type="stall",
+                token_prefix=spec["token_prefix"],
                 name=spec["name"],
                 slug=spec["slug"],
                 owner_name=spec["owner_name"],
@@ -407,6 +555,10 @@ def _ensure_food_court(growth_plan: Plan) -> FoodCourt:
                 cuisine=spec["cuisine"],
                 currency="INR",
                 tax_percent=Decimal("5.00"),
+                online_incentive_type=inc_type,
+                online_incentive_value=inc_val,
+                online_incentive_cap=inc_cap,
+                prioritise_paid_orders=True,
                 is_active=True,
                 is_open=True,
                 status="active",
@@ -422,15 +574,18 @@ def _ensure_food_court(growth_plan: Plan) -> FoodCourt:
                 is_active=True,
             )
             owner_u.set_password("Stall@123")
-            staff_u = User(
-                cafe_id=stall.cafe_id,
-                name=f"{spec['name']} Kitchen",
-                email=spec["staff_email"],
-                role="staff",
-                is_active=True,
-            )
-            staff_u.set_password("Staff@123")
-            db.session.add_all([owner_u, staff_u])
+            db.session.add(owner_u)
+
+            for s_email, s_name in spec["staff_emails"]:
+                staff_u = User(
+                    cafe_id=stall.cafe_id,
+                    name=s_name,
+                    email=s_email,
+                    role="staff",
+                    is_active=True,
+                )
+                staff_u.set_password("Staff@123")
+                db.session.add(staff_u)
 
             for idx, (cat_name, items_list) in enumerate(spec["categories"], start=1):
                 cat = Category(
@@ -476,12 +631,35 @@ def _ensure_food_court(growth_plan: Plan) -> FoodCourt:
                     commission_percent=growth_plan.commission_percent,
                 )
             )
-            _ensure_cafe_tables(stall, 5)
+        else:
+            # Ensure previously seeded stalls are upgraded idempotently to outlet_type='stall' + prefix + staff
+            stall.food_court_id = fc.food_court_id
+            stall.outlet_type = "stall"
+            stall.token_prefix = spec["token_prefix"]
+            if stall.online_incentive_type == "none" and inc_type != "none":
+                stall.online_incentive_type = inc_type
+                stall.online_incentive_value = inc_val
+                stall.online_incentive_cap = inc_cap
+            existing_count = User.query.filter_by(cafe_id=stall.cafe_id).count()
+            for s_email, s_name in spec["staff_emails"]:
+                if existing_count >= 3:
+                    break
+                if User.query.filter_by(email=s_email).first() is None:
+                    su = User(
+                        cafe_id=stall.cafe_id,
+                        name=s_name,
+                        email=s_email,
+                        role="staff",
+                        is_active=True,
+                    )
+                    su.set_password("Staff@123")
+                    db.session.add(su)
+                    existing_count += 1
     return fc
 
 
 def seed_database() -> None:
-    """Idempotently populate demo cafe, food court + 3 stalls, plans, tables 1-10, and super admin."""
+    """Idempotently populate demo cafe, food court + 10 stalls, plans, tables 1-10, and super admin."""
     plans = _ensure_plans()
     growth_plan = next((p for p in plans if p.slug == "growth"), plans[0])
     _ensure_super_admin()
@@ -496,7 +674,7 @@ def seed_database() -> None:
     db.session.commit()
     print(
         f"Seed complete: Cafe '{cafe.name}' (id={cafe.cafe_id}), "
-        f"Food Court '{fc.name}' (id={fc.food_court_id}), "
+        f"Food Court '{fc.name}' (id={fc.food_court_id}, 10 stalls), "
         f"{len(plans)} plans, Super Admin 'admin@platform.local'."
     )
 

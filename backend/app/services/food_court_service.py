@@ -14,6 +14,7 @@ from app.models.category import Category
 from app.models.food_court import FoodCourt, FoodCourtOrder
 from app.models.menu_item import MenuItem
 from app.models.order import Order, OrderItem
+from app.services.notification_service import cleanup_order_push_subscriptions
 from app.services.order_service import build_order_from_quote, sync_food_court_order_status
 from app.services.payment_service import PaymentService
 from app.services.pricing_service import calculate_order_quote, ensure_cafe_orderable
@@ -120,6 +121,8 @@ def get_food_court_menu_data(
         stall_menus.append(
             {
                 "cafe_id": stall.cafe_id,
+                "outlet_type": stall.outlet_type or "stall",
+                "token_prefix": stall.token_prefix or "A",
                 "name": stall.name,
                 "slug": stall.slug,
                 "cuisine": stall.cuisine,
@@ -127,6 +130,13 @@ def get_food_court_menu_data(
                 "is_open": stall.is_open,
                 "currency": stall.currency,
                 "tax_percent": float(stall.tax_percent) if stall.tax_percent is not None else 0.0,
+                "online_incentive_type": stall.online_incentive_type or "none",
+                "online_incentive_value": float(stall.online_incentive_value)
+                if stall.online_incentive_value is not None
+                else 0.0,
+                "online_incentive_cap": float(stall.online_incentive_cap)
+                if stall.online_incentive_cap is not None
+                else None,
                 "categories": cat_list,
             }
         )
@@ -137,7 +147,9 @@ def get_food_court_menu_data(
     }
 
 
-def _resolve_and_quote_stalls(food_court: FoodCourt, stalls_payload: list[dict]) -> list[tuple[Cafe, object]]:
+def _resolve_and_quote_stalls(
+    food_court: FoodCourt, stalls_payload: list[dict], payment_mode: str | None = None
+) -> list[tuple[Cafe, object]]:
     """Validate stall membership + open state and compute per-stall quote via pricing_service."""
     results = []
     for entry in stalls_payload:
@@ -153,15 +165,21 @@ def _resolve_and_quote_stalls(food_court: FoodCourt, stalls_payload: list[dict])
             cafe=cafe,
             items_payload=entry["items"],
             discount_code=entry.get("discount_code"),
+            payment_mode=payment_mode,
         )
         results.append((cafe, quote))
     return results
 
 
-def calculate_food_court_quote(food_court: FoodCourt, stalls_payload: list[dict]) -> dict:
-    computed = _resolve_and_quote_stalls(food_court, stalls_payload)
+def calculate_food_court_quote(
+    food_court: FoodCourt, stalls_payload: list[dict], payment_mode: str | None = None
+) -> dict:
+    computed = _resolve_and_quote_stalls(food_court, stalls_payload, payment_mode=payment_mode)
     subtotal = Decimal("0.00")
     discount_amount = Decimal("0.00")
+    online_discount_amount = Decimal("0.00")
+    online_total = Decimal("0.00")
+    counter_total = Decimal("0.00")
     tax = Decimal("0.00")
     total = Decimal("0.00")
     currency = "INR"
@@ -171,6 +189,11 @@ def calculate_food_court_quote(food_court: FoodCourt, stalls_payload: list[dict]
         currency = cafe.currency or currency
         subtotal = quantize_money(subtotal + quote.subtotal)
         discount_amount = quantize_money(discount_amount + quote.discount_amount)
+        online_discount_amount = quantize_money(
+            online_discount_amount + quote.online_discount_amount
+        )
+        online_total = quantize_money(online_total + quote.online_total)
+        counter_total = quantize_money(counter_total + quote.counter_total)
         tax = quantize_money(tax + quote.tax)
         total = quantize_money(total + quote.total)
         q_dict = quote.to_dict()
@@ -178,19 +201,28 @@ def calculate_food_court_quote(food_court: FoodCourt, stalls_payload: list[dict]
         q_dict["cuisine"] = cafe.cuisine
         stall_quotes.append(q_dict)
 
+    online_savings = quantize_money(max(Decimal("0.00"), counter_total - online_total))
     return {
         "food_court_id": food_court.food_court_id,
         "currency": currency,
         "subtotal": float(subtotal),
         "discount_amount": float(discount_amount),
+        "online_discount_amount": float(online_discount_amount),
         "tax": float(tax),
         "total": float(total),
+        "online_total": float(online_total),
+        "counter_total": float(counter_total),
+        "online_savings": float(online_savings),
         "stalls": stall_quotes,
     }
 
 
 def place_food_court_order(food_court: FoodCourt, payload: dict) -> FoodCourtOrder:
-    computed = _resolve_and_quote_stalls(food_court, payload["stalls"])
+    req_mode = payload.get("payment_mode")
+    if req_mode not in ("online", "counter"):
+        req_mode = "online" if payload.get("payment_method") == "razorpay" else "counter"
+
+    computed = _resolve_and_quote_stalls(food_court, payload["stalls"], payment_mode=req_mode)
 
     subtotal = sum((q.subtotal for _, q in computed), Decimal("0.00"))
     discount_amount = sum((q.discount_amount for _, q in computed), Decimal("0.00"))
@@ -221,6 +253,7 @@ def place_food_court_order(food_court: FoodCourt, payload: dict) -> FoodCourtOrd
             customer_name=payload.get("customer_name"),
             customer_phone=payload.get("customer_phone"),
             payment_method=payload.get("payment_method"),
+            payment_mode=req_mode,
             fc_order_id=fc_order.fc_order_id,
         )
 
@@ -275,6 +308,7 @@ def cancel_food_court_sub_orders(
                 "Customers can only cancel orders while status is 'pending'"
             )
         target.status = "cancelled"
+        cleanup_order_push_subscriptions(target.order_id)
 
     _recalculate_fc_order_totals(fc_order)
     if fc_order.payment_status != "paid":
@@ -377,6 +411,7 @@ def verify_food_court_payment(
             sub.razorpay_payment_id = razorpay_payment_id
             sub.payment_status = "paid"
             sub.payment_method = "razorpay"
+            sub.payment_mode = "online"
 
     db.session.commit()
     return get_food_court_order(fc_order.food_court_id, fc_order.fc_order_id)

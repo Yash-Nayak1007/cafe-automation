@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, current_app, g, request
 from flask_jwt_extended import create_access_token, decode_token
@@ -60,7 +60,11 @@ def _record_login_history(
         db.session.rollback()
 
 
-def issue_user_token(user: User, extra_claims: dict | None = None) -> str:
+def issue_user_token(
+    user: User,
+    extra_claims: dict | None = None,
+    expires_delta: timedelta | None = None,
+) -> str:
     """Create a JWT access token and persist a revocable UserSession."""
     claims = {
         "role": user.role,
@@ -75,6 +79,7 @@ def issue_user_token(user: User, extra_claims: dict | None = None) -> str:
     token = create_access_token(
         identity=str(user.user_id),
         additional_claims=claims,
+        expires_delta=expires_delta,
     )
     decoded = decode_token(token)
     jti = decoded.get("jti")
@@ -171,8 +176,13 @@ def register_cafe_owner_handler():
     }, 201
 
 
-def login_handler():
-    """Authenticate an active user and issue a JWT."""
+def _authenticate_for_portal(
+    *,
+    allowed_roles: tuple[str, ...] | None = None,
+    portal_name: str = "portal",
+    require_stall: bool = False,
+):
+    """Authenticate an active user, enforce optional portal role rules, and issue a JWT."""
     payload = login_schema.load(get_json_body())
     email = payload["email"]
 
@@ -188,6 +198,34 @@ def login_handler():
             email=email, success=False, user=user, failure_reason="User inactive"
         )
         raise ForbiddenError("User account is inactive")
+
+    if allowed_roles is not None and user.role not in allowed_roles:
+        _record_login_history(
+            email=email,
+            success=False,
+            user=user,
+            failure_reason=f"Wrong portal ({portal_name}) for role '{user.role}'",
+        )
+        raise ForbiddenError(
+            f"Accounts with role '{user.role}' cannot sign in through {portal_name}"
+        )
+
+    if require_stall:
+        is_stall_cafe = bool(
+            user.cafe
+            and (
+                getattr(user.cafe, "outlet_type", "cafe") == "stall"
+                or user.cafe.food_court_id is not None
+            )
+        )
+        if not is_stall_cafe:
+            _record_login_history(
+                email=email,
+                success=False,
+                user=user,
+                failure_reason="Non-stall account attempted stall login",
+            )
+            raise ForbiddenError("Only food court stall accounts can sign in to the Stall Console")
 
     if user.role in ("owner", "manager", "staff"):
         if user.cafe is None or not user.cafe.is_active or user.cafe.status == "deleted":
@@ -244,13 +282,66 @@ def login_handler():
     }, 200
 
 
+def login_handler():
+    """General login endpoint supporting all active account types."""
+    return _authenticate_for_portal(allowed_roles=None, portal_name="Auth Portal")
+
+
+def owner_login_handler():
+    """Owner portal login — rejects platform admins, food court managers, and non-owners."""
+    return _authenticate_for_portal(
+        allowed_roles=("owner",), portal_name="Cafe Owner Portal"
+    )
+
+
+def manager_login_handler():
+    """Manager/Kitchen portal login — rejects platform admins and food court managers."""
+    return _authenticate_for_portal(
+        allowed_roles=("owner", "manager", "staff"), portal_name="Manager & Kitchen Portal"
+    )
+
+
+def admin_cafe_login_handler():
+    """Cafe-admin prefix login — rejects platform admins and food court managers."""
+    return _authenticate_for_portal(
+        allowed_roles=("owner", "manager", "staff"), portal_name="Cafe Admin Portal"
+    )
+
+
+def superadmin_login_handler():
+    """Super Admin Console login — rejects all non-admin accounts."""
+    return _authenticate_for_portal(
+        allowed_roles=("admin",), portal_name="Super Admin Console"
+    )
+
+
+def food_court_login_handler():
+    """Food Court Manager portal login — rejects cafe staff/owners."""
+    return _authenticate_for_portal(
+        allowed_roles=("food_court_manager", "admin"),
+        portal_name="Food Court Manager Portal",
+    )
+
+
+def stall_login_handler():
+    """Stall Console login — requires stall owner/manager/staff and rejects admins."""
+    return _authenticate_for_portal(
+        allowed_roles=("owner", "manager", "staff"),
+        portal_name="Stall Console",
+        require_stall=True,
+    )
+
+
 @role_required("owner", "manager", "staff", "food_court_manager", "admin")
 def me_handler():
     """Return the authenticated user and tenant profile."""
+    impersonated_by = (g.current_jwt_claims or {}).get("impersonated_by")
     return {
         "user": g.current_user.to_dict(),
         "cafe": g.current_cafe.to_dict() if g.current_cafe else None,
         "food_court": g.current_food_court.to_dict() if g.current_food_court else None,
+        "impersonated": bool(impersonated_by),
+        "impersonated_by": impersonated_by,
     }, 200
 
 

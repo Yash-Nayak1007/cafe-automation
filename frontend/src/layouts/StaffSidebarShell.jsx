@@ -1,20 +1,11 @@
 import { useEffect, useState } from 'react'
-import { AlertTriangle, ArrowLeft, Coffee, Info, KeyRound, LogOut, Menu, X } from 'lucide-react'
+import { AlertTriangle, Coffee, Info, KeyRound, LogOut, Menu, X } from 'lucide-react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { authApi, ownerApi } from '../api'
 import { Badge, Button, ThemeToggle } from '../components'
+import { ImpersonationBanner } from '../components/ImpersonationBanner'
 import { useAuthStore } from '../store/authStore'
-
-const RETURN_SESSION_KEY = 'superadmin_return_session'
-
-function readReturnSession() {
-  try {
-    const raw = sessionStorage.getItem(RETURN_SESSION_KEY)
-    return raw ? JSON.parse(raw) : null
-  } catch {
-    return null
-  }
-}
+import { getLoginRouteForPortal } from '../utils/roleRouting'
 
 export function StaffSidebarShell({ title, navItems }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -22,8 +13,8 @@ export function StaffSidebarShell({ title, navItems }) {
   const [dismissedIds, setDismissedIds] = useState([])
   const [subWarning, setSubWarning] = useState(null)
   const navigate = useNavigate()
-  const { token, user, cafe, foodCourt, setSession, logout } = useAuthStore()
-  const returnSession = user?.role !== 'admin' ? readReturnSession() : null
+  const { activePortal, token, user, cafe, foodCourt, isImpersonating, exitImpersonation, logout } =
+    useAuthStore()
 
   useEffect(() => {
     if (!token) return undefined
@@ -51,19 +42,6 @@ export function StaffSidebarShell({ title, navItems }) {
     }
   }, [token, user?.role, user?.cafe_id])
 
-  const handleReturnToSuperAdmin = () => {
-    const saved = readReturnSession()
-    if (!saved?.token) return
-    sessionStorage.removeItem(RETURN_SESSION_KEY)
-    setSession({
-      token: saved.token,
-      user: saved.user,
-      cafe: null,
-      foodCourt: null,
-    })
-    navigate('/superadmin/cafes', { replace: true })
-  }
-
   const visibleAnnouncements = announcements.filter((a) => {
     if (dismissedIds.includes(a.announcement_id)) return false
     if (a.target_audience === 'all' || a.target_audience === 'staff') return true
@@ -80,8 +58,14 @@ export function StaffSidebarShell({ title, navItems }) {
     (user?.role === 'admin' ? 'Platform Admin' : 'Cafe Portal')
 
   const handleLogout = () => {
-    logout()
-    navigate('/login', { replace: true })
+    if (isImpersonating) {
+      const hasSuperAdmin = exitImpersonation()
+      navigate(hasSuperAdmin ? '/superadmin/cafes' : '/superadmin/login', { replace: true })
+      return
+    }
+    const loginRoute = getLoginRouteForPortal(activePortal)
+    logout(activePortal)
+    navigate(loginRoute, { replace: true })
   }
 
   const navContent = (
@@ -221,44 +205,40 @@ export function StaffSidebarShell({ title, navItems }) {
           <div className="flex items-center gap-2">
             {cafe?.cafe_id && (
               <Link
-                to={`/c/${cafe.cafe_id}/menu`}
+                to={cafe.outlet_type === 'stall' ? `/s/${cafe.cafe_id}` : `/c/${cafe.cafe_id}/menu`}
                 target="_blank"
                 rel="noreferrer"
                 className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-[#dbc2a3] dark:border-[#433227] px-3 py-2 text-xs font-semibold text-[#553520] dark:text-[#ebdcca] hover:bg-[#f6efe4] dark:hover:bg-[#2d2119] min-h-[40px]"
               >
-                Public QR Menu
+                {cafe.outlet_type === 'stall' ? 'Public Stall QR' : 'Public QR Menu'}
               </Link>
             )}
             {!cafe?.cafe_id && foodCourt?.food_court_id && (
-              <Link
-                to={`/fc/${foodCourt.food_court_id}`}
-                target="_blank"
-                rel="noreferrer"
-                className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-[#dbc2a3] dark:border-[#433227] px-3 py-2 text-xs font-semibold text-[#553520] dark:text-[#ebdcca] hover:bg-[#f6efe4] dark:hover:bg-[#2d2119] min-h-[40px]"
-              >
-                Public Food Court QR
-              </Link>
+              <>
+                <Link
+                  to={`/fc/${foodCourt.food_court_id}/display`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-[#dbc2a3] dark:border-[#433227] px-3 py-2 text-xs font-semibold text-[#15803d] dark:text-[#86efac] hover:bg-[#f6efe4] dark:hover:bg-[#2d2119] min-h-[40px]"
+                >
+                  Now Ready TV
+                </Link>
+                <Link
+                  to={`/fc/${foodCourt.food_court_id}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-[#dbc2a3] dark:border-[#433227] px-3 py-2 text-xs font-semibold text-[#553520] dark:text-[#ebdcca] hover:bg-[#f6efe4] dark:hover:bg-[#2d2119] min-h-[40px]"
+                >
+                  Public Food Court QR
+                </Link>
+              </>
             )}
             <ThemeToggle />
           </div>
         </header>
 
         <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-4">
-          {returnSession?.token && (
-            <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#fcd34d] bg-[#fef3c7] dark:bg-[#3a280c] dark:border-[#78350f] px-4 py-2.5 text-sm text-[#92400e] dark:text-[#fcd34d]">
-              <p className="font-semibold">
-                Impersonating cafe owner ({cafe?.name || user?.email}). Actions are audited.
-              </p>
-              <Button
-                size="sm"
-                variant="secondary"
-                leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
-                onClick={handleReturnToSuperAdmin}
-              >
-                Return to Super Admin
-              </Button>
-            </div>
-          )}
+          <ImpersonationBanner />
 
           {subWarning?.is_read_only && (
             <div className="no-print flex items-start gap-2.5 rounded-2xl border border-[#fca5a5] bg-[#fee2e2] dark:bg-[#3c1518] dark:border-[#7f1d1d] px-4 py-3 text-sm text-[#991b1b] dark:text-[#fca5a5]">

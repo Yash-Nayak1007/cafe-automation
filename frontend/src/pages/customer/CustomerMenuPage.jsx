@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Clock, Coffee, MapPin, Plus, Search, ShoppingBag, SlidersHorizontal } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { useOutletContext, useParams } from 'react-router-dom'
+import { useOutletContext } from 'react-router-dom'
 import { customerApi } from '../../api'
 import {
   Badge,
@@ -16,10 +16,11 @@ import { useDebounce } from '../../hooks/useDebounce'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { useCartStore } from '../../store/cartStore'
 import { parseApiError } from '../../utils/apiErrors'
+import { useOutletRouteContext } from '../../utils/customerPaths'
 import { formatCurrency, formatScheduleTime } from '../../utils/formatters'
 
 export function CustomerMenuPage() {
-  const { cafeId } = useParams()
+  const { cafeId } = useOutletRouteContext()
   const { cafe } = useOutletContext() || {}
   useDocumentTitle(cafe?.name ? `${cafe.name} Menu` : 'Cafe Menu')
 

@@ -89,11 +89,18 @@ Copy `.env.example` to `.env` and adjust keys for your environment:
 cp .env.example .env
 ```
 
-Default `.env` database connection string:
+Default `.env` configuration variables:
 ```env
 DATABASE_URL=postgresql+psycopg2://cafe_automation:root@localhost:5432/cafe1
 CORS_ORIGINS=http://localhost:5173
 FRONTEND_URL=http://localhost:5173
+RAZORPAY_KEY_ID=
+RAZORPAY_KEY_SECRET=
+RAZORPAY_MOCK_MODE=false
+RAZORPAY_WEBHOOK_SECRET=
+VAPID_PUBLIC_KEY=
+VAPID_PRIVATE_KEY=
+VAPID_SUBJECT=mailto:support@cafe-automation.local
 ```
 
 ### 5. Run Database Migrations
@@ -108,19 +115,19 @@ flask --app run.py db upgrade
 python seed.py
 ```
 
-`seed.py` idempotently creates **Brew Haven Cafe** (`slug: brew-haven-cafe`, tables `1..10`), **Metro Spice Food Court** (`slug: metro-spice-food-court`, tables `1..10`) with 3 stalls (**Chai & Samosa Express**, **Bombay Burger Co.**, **Noodle Bowl Kitchen**), 3 subscription plans (`Starter`, `Growth`, `Enterprise`), promo codes (`WELCOME10`, `FLAT50`), and the platform Super Admin.
+`seed.py` idempotently creates **Brew Haven Cafe** (`slug: brew-haven-cafe`, tables `1..10`), **Metro Spice Food Court** (`slug: metro-spice-food-court`, tables `1..10`) with **10 stalls** (token prefixes `A`–`J`, 1 owner + 1–2 staff each, menus/variants, and online payment incentives), 3 subscription plans (`Starter`, `Growth`, `Enterprise`), promo codes (`WELCOME10`, `FLAT50`), and the platform Super Admin.
 
 #### Demo Login Credentials
 
 | Role | Email | Password | Scope |
 | :--- | :--- | :--- | :--- |
-| `admin` (`super_admin`) | `admin@platform.local` | `Admin@123` | Platform Super Admin |
-| `food_court_manager` | `fcmanager@metrofc.local` | `FcManager@123` | Metro Spice Food Court |
-| `owner` | `owner@brewhaven.local` | `Owner@123` | Brew Haven Cafe |
-| `manager` | `manager@brewhaven.local` | `Manager@123` | Brew Haven Cafe |
-| `staff` | `staff@brewhaven.local` | `Staff@123` | Brew Haven Cafe |
-| `owner` (Stall 1/2/3) | `stall1@metrofc.local`, `stall2@metrofc.local`, `stall3@metrofc.local` | `Stall@123` | Food Court Stalls |
-| `staff` (Kitchen 1/2/3) | `kitchen1@metrofc.local`, `kitchen2@metrofc.local`, `kitchen3@metrofc.local` | `Staff@123` | Stall Kitchens |
+| `admin` (`super_admin`) | `admin@platform.local` | `Admin@123` | Platform Super Admin (`/superadmin/login`) |
+| `food_court_manager` | `fcmanager@metrofc.local` | `FcManager@123` | Metro Spice Food Court (`/foodcourt/manage/login`) |
+| `owner` | `owner@brewhaven.local` | `Owner@123` | Brew Haven Cafe (`/owner/login`) |
+| `manager` | `manager@brewhaven.local` | `Manager@123` | Brew Haven Cafe (`/manager/login`) |
+| `staff` | `staff@brewhaven.local` | `Staff@123` | Brew Haven Cafe (`/kitchen/login`) |
+| `owner` (Stalls 1–10) | `stall1@metrofc.local` .. `stall10@metrofc.local` | `Stall@123` | Food Court Stalls (`/stall/login` -> `/stall/console`) |
+| `staff` (Kitchen 1–10 & Counter 1,2,4,6,7,9) | `kitchen1..10@metrofc.local`, `counter{1,2,4,6,7,9}@metrofc.local` | `Staff@123` | Food Court Stall Staff (`/stall/login` -> `/stall/console`) |
 
 ### 7. Run the Application
 
@@ -206,3 +213,31 @@ Configure `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` in `.env` from your Razorp
 | **Billing** | `GET/POST/PATCH/DELETE /superadmin/plans*`, `GET /superadmin/subscriptions`, `POST .../assign`, `.../change-plan\|extend\|mark-past-due\|cancel`, `GET/POST/PATCH/DELETE /superadmin/coupons*`, `GET/POST/PATCH /superadmin/invoices*` | Write: `super_admin`, `billing_admin`; View: all three |
 | **Users & Security** | `GET /superadmin/users`, `POST /superadmin/platform-admins`, `PATCH /superadmin/users/<id>`, `POST .../reset-password\|force-logout`, `GET /superadmin/audit-logs`, `GET /superadmin/login-history`, `GET /superadmin/sessions`, `POST /superadmin/sessions/<id>/revoke` | Admins/User edit: `super_admin`; Support actions & sessions: `super_admin`, `support_admin` |
 | **System & Support** | `GET/POST/PATCH/DELETE /superadmin/announcements*`, `GET/POST/PATCH /superadmin/tickets*`, `GET/PATCH /superadmin/settings` | Announcements & Settings write: `super_admin`; Tickets write: `super_admin`, `support_admin` |
+
+### Portal-Scoped Authentication & Impersonation
+| Method | Endpoint | Allowed Account | Description |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/superadmin/login` | `role='admin'` | Rejects non-admin accounts (`403`) |
+| `POST` | `/owner/login` | `role='owner'` | Rejects admin/staff/manager accounts (`403`) |
+| `POST` | `/manager/login` | `role IN ('owner', 'manager')` | Rejects admin/staff accounts (`403`) |
+| `POST` | `/admin/login` | `role IN ('owner', 'manager', 'staff')` | Rejects admin/FC manager accounts (`403`) |
+| `POST` | `/stall/login` | `owner` or `staff` of `outlet_type='stall'` | Rejects standalone cafe accounts & platform admins (`403`) |
+| `POST` | `/foodcourt/manage/login` | `food_court_manager` or `admin` | Rejects cafe/stall accounts (`403`) |
+| `GET` | `/auth/me` | Authenticated | Returns active `user`, `cafe`, `food_court`, and `impersonated` claim flag |
+| `POST` | `/superadmin/cafes/<id>/impersonate` | `super_admin`, `support_admin` | Issues short-lived (30 min) `is_impersonation: true` JWT without altering super admin session |
+
+> Every `/superadmin/*` route verifies JWT `claims["role"] == "admin"` and `platform_role` claims server-side in `@platform_role_required`.
+
+### Stall Console, Tokens, Secure Pickup, QR & Ready Alerts
+| Method | Endpoint | Roles | Description |
+| :--- | :--- | :--- | :--- |
+| `GET/PATCH` | `/stall/cafe`, `/stall/categories*`, `/stall/menu-items*`, `/stall/addon-groups*`, `/stall/addons*`, `/stall/discounts*`, `/stall/staff*`, `/stall/orders*` | Stall `owner`, `staff` (`staff` mutations restricted by role) | Reuses shared cafe handlers/services under `/stall/*` prefix; enforces max 3 users per stall (`1 owner + 2 staff`, configurable via `Plan.limits` `max_stall_users`/`max_stall_owners`) on user creation |
+| `GET` | `/stall/orders/queue` | Stall `owner`, `staff` | Active queue columns sorted with paid orders first when `prioritise_paid_orders=true`; strips `pickup_code` |
+| `POST` | `/stall/orders/verify-pickup` | Stall `owner`, `staff` | Verifies `{token_label, pickup_code}` on a `'ready'` stall order; logs failed attempts to `AuditLog` & rate-limits (`429`) after 5 wrong tries |
+| `PATCH` | `/stall/orders/<order_id>/handover` | Stall `owner`, `staff` | Completes handover (`status='served'`, sets `handed_over_at`, `handed_over_by`); blocks unpaid `counter` or non-`'ready'` orders (`409`) |
+| `GET` | `/stall/today` | Stall `owner`, `staff` | Today's stall sales, order count, and paid vs counter breakdown |
+| `GET` | `/stall/qr`, `/stall/qr/png` | Stall `owner`, `staff` | Stall deep-link QR payload (`/s/<cafe_id>`) and downloadable PNG |
+| `GET` | `/foodcourt/manage/stalls/qrs`, `/foodcourt/manage/stalls/<id>/qr[/png]`, `/superadmin/cafes/<id>/qr/png` | `food_court_manager`, `admin` | Printable A4 QR sheet data & per-stall QR PNG export |
+| `GET` | `/customer/push/vapid-public-key` | Public | Returns configured `VAPID_PUBLIC_KEY` and `configured` boolean |
+| `POST` | `/customer/orders/<order_id>/push-subscribe` | Public | Saves browser Web Push subscription (`endpoint`, `p256dh`, `auth`) in `push_subscriptions`; triggered via `notify_order_ready(order)` when status becomes `'ready'` (404/410 cleaned up automatically) |
+| `GET` | `/foodcourt/<fc_id>/display` | Public | Live food court TV "Now Ready" board grouped by stall (token labels only; `pickup_code` omitted) |

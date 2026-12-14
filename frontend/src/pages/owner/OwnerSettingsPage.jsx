@@ -25,6 +25,10 @@ export function OwnerSettingsPage() {
     currency: 'INR',
     tax_percent: '5.00',
     is_active: true,
+    online_incentive_type: 'none',
+    online_incentive_value: '0',
+    online_incentive_cap: '',
+    prioritise_paid_orders: true,
   })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -51,6 +55,12 @@ export function OwnerSettingsPage() {
         currency: c.currency || 'INR',
         tax_percent: c.tax_percent != null ? String(c.tax_percent) : '0',
         is_active: Boolean(c.is_active),
+        online_incentive_type: c.online_incentive_type || 'none',
+        online_incentive_value:
+          c.online_incentive_value != null ? String(c.online_incentive_value) : '0',
+        online_incentive_cap:
+          c.online_incentive_cap != null ? String(c.online_incentive_cap) : '',
+        prioritise_paid_orders: c.prioritise_paid_orders !== false,
       })
     } catch (err) {
       setError(parseApiError(err, 'Failed to load cafe settings').message)
@@ -99,6 +109,11 @@ export function OwnerSettingsPage() {
         currency: form.currency,
         tax_percent: taxVal,
         is_active: Boolean(form.is_active),
+        online_incentive_type: form.online_incentive_type,
+        online_incentive_value: Number(form.online_incentive_value || 0),
+        online_incentive_cap:
+          form.online_incentive_cap.trim() !== '' ? Number(form.online_incentive_cap) : null,
+        prioritise_paid_orders: Boolean(form.prioritise_paid_orders),
       })
       setCafe(res.cafe)
       updateCafeStore(res.cafe)
@@ -228,6 +243,55 @@ export function OwnerSettingsPage() {
               onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
               error={fieldErrors.address}
             />
+
+            <div className="rounded-xl border border-[#e5d5c1] dark:border-[#433227] bg-[#fcf9f4] dark:bg-[#1a130e] p-4 space-y-3">
+              <p className="text-sm font-bold">Online Payment Incentive &amp; Queue Priority</p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <Select
+                  label="Incentive Type"
+                  value={form.online_incentive_type}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, online_incentive_type: e.target.value }))
+                  }
+                >
+                  <option value="none">None</option>
+                  <option value="percent">Percent Off (%)</option>
+                  <option value="flat">Flat Discount</option>
+                </Select>
+                <Input
+                  label="Value"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  disabled={form.online_incentive_type === 'none'}
+                  value={form.online_incentive_value}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, online_incentive_value: e.target.value }))
+                  }
+                />
+                <Input
+                  label="Max Cap (optional)"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  disabled={form.online_incentive_type === 'none'}
+                  value={form.online_incentive_cap}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, online_incentive_cap: e.target.value }))
+                  }
+                />
+              </div>
+              <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.prioritise_paid_orders}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, prioritise_paid_orders: e.target.checked }))
+                  }
+                />
+                Prioritise paid online orders in queue
+              </label>
+            </div>
 
             <label className="flex items-center gap-2 text-sm font-semibold cursor-pointer">
               <input

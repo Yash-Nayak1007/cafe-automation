@@ -49,6 +49,11 @@ export const foodCourtApi = {
     return data
   },
 
+  async getReadyDisplay(foodCourtId) {
+    const { data } = await apiClient.get(`/foodcourt/${foodCourtId}/display`)
+    return data
+  },
+
   // Food Court Manager Endpoints
   async getProfile(params = {}) {
     const { data } = await apiClient.get('/foodcourt/manage/profile', { params })
@@ -77,6 +82,24 @@ export const foodCourtApi = {
 
   async unassignStall(cafeId, params = {}) {
     const { data } = await apiClient.delete(`/foodcourt/manage/stalls/${cafeId}`, { params })
+    return data
+  },
+
+  async listStallQrs(params = {}) {
+    const { data } = await apiClient.get('/foodcourt/manage/stalls/qrs', { params })
+    return data
+  },
+
+  async getStallQr(cafeId, params = {}) {
+    const { data } = await apiClient.get(`/foodcourt/manage/stalls/${cafeId}/qr`, { params })
+    return data
+  },
+
+  async downloadStallQrPngBlob(cafeId, params = {}) {
+    const { data } = await apiClient.get(`/foodcourt/manage/stalls/${cafeId}/qr/png`, {
+      params,
+      responseType: 'blob',
+    })
     return data
   },
 

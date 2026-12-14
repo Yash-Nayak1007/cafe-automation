@@ -1,19 +1,26 @@
 import { ArrowLeft, ChefHat, KeyRound, LogOut } from 'lucide-react'
 import { Link, Outlet, useNavigate } from 'react-router-dom'
 import { Badge, Button, ThemeToggle } from '../components'
+import { ImpersonationBanner } from '../components/ImpersonationBanner'
 import { useAuthStore } from '../store/authStore'
-import { getHomeRouteForRole } from '../utils/roleRouting'
+import { getHomeRouteForRole, getLoginRouteForPortal } from '../utils/roleRouting'
 
 export function KitchenLayout() {
   const navigate = useNavigate()
-  const { user, cafe, logout } = useAuthStore()
+  const { activePortal, user, cafe, logout, isImpersonating, exitImpersonation } = useAuthStore()
 
   const canReturnToPortal = user?.role === 'owner' || user?.role === 'manager'
-  const portalRoute = getHomeRouteForRole(user?.role)
+  const portalRoute = getHomeRouteForRole(user?.role, cafe)
 
   const handleLogout = () => {
-    logout()
-    navigate('/login', { replace: true })
+    if (isImpersonating) {
+      const hasSuperAdmin = exitImpersonation()
+      navigate(hasSuperAdmin ? '/superadmin/cafes' : '/superadmin/login', { replace: true })
+      return
+    }
+    const targetLogin = getLoginRouteForPortal(activePortal)
+    logout(activePortal)
+    navigate(targetLogin, { replace: true })
   }
 
   return (
@@ -68,7 +75,8 @@ export function KitchenLayout() {
         </div>
       </header>
 
-      <main className="flex-1 p-4 sm:p-6">
+      <main className="flex-1 p-4 sm:p-6 space-y-4">
+        <ImpersonationBanner />
         <Outlet />
       </main>
     </div>

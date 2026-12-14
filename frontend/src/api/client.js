@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { useAuthStore } from '../store/authStore'
+import { getLoginRouteForPortal, getPortalForPath } from '../utils/roleRouting'
 
 export const API_BASE_URL =
   import.meta.env?.VITE_API_BASE_URL || 'http://localhost:5000'
@@ -11,6 +12,11 @@ const PUBLIC_NO_AUTH_PATHS = [
   '/owner/login',
   '/owner/register',
   '/manager/login',
+  '/admin/login',
+  '/admin/register',
+  '/stall/login',
+  '/superadmin/login',
+  '/foodcourt/manage/login',
 ]
 
 function isNoAuthPath(url = '') {
@@ -48,11 +54,28 @@ apiClient.interceptors.request.use(
 let refreshPromise = null
 
 function triggerLogoutAndRedirect() {
-  useAuthStore.getState().logout()
+  const store = useAuthStore.getState()
+  const portal =
+    store.activePortal ||
+    (typeof window !== 'undefined' ? getPortalForPath(window.location.pathname) : null)
+
+  if (store.isImpersonating) {
+    const hasSuperAdmin = store.exitImpersonation()
+    const target = hasSuperAdmin ? '/superadmin/cafes' : '/superadmin/login'
+    if (typeof onAuthFailure === 'function') {
+      onAuthFailure(target, true)
+    } else if (typeof window !== 'undefined') {
+      window.location.assign(target)
+    }
+    return
+  }
+
+  store.logout(portal)
+  const loginRoute = getLoginRouteForPortal(portal)
   if (typeof onAuthFailure === 'function') {
-    onAuthFailure()
-  } else if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
-    window.location.assign('/login')
+    onAuthFailure(loginRoute, false)
+  } else if (typeof window !== 'undefined' && window.location.pathname !== loginRoute) {
+    window.location.assign(loginRoute)
   }
 }
 
@@ -68,14 +91,20 @@ apiClient.interceptors.response.use(
       !originalRequest ||
       originalRequest._retry ||
       isNoAuthPath(url) ||
-      url.startsWith('/auth/refresh')
+      url.startsWith('/auth/refresh') ||
+      url === '/auth/me'
 
     if (shouldSkipRefresh) {
       return Promise.reject(error)
     }
 
-    const currentToken = useAuthStore.getState().token
+    const { token: currentToken, isImpersonating } = useAuthStore.getState()
     if (!currentToken) {
+      return Promise.reject(error)
+    }
+
+    if (isImpersonating) {
+      triggerLogoutAndRedirect()
       return Promise.reject(error)
     }
 

@@ -43,7 +43,7 @@ export function clearQrSessionContext() {
 }
 
 /**
- * Parse and validate a scanned QR payload belongs to this app (/c/:cafeId or /fc/:foodCourtId).
+ * Parse and validate a scanned QR payload belongs to this app (/c/:cafeId, /s/:stallId, or /fc/:foodCourtId).
  */
 export function parseAppQrUrl(rawText) {
   const trimmed = (rawText || '').trim()
@@ -55,15 +55,17 @@ export function parseAppQrUrl(rawText) {
   try {
     if (trimmed.startsWith('/')) {
       parsedUrl = new URL(trimmed, window.location.origin)
+    } else if (/^(?:c|s|fc)\/\d+/i.test(trimmed)) {
+      parsedUrl = new URL(`/${trimmed}`, window.location.origin)
     } else {
       parsedUrl = new URL(trimmed)
     }
   } catch {
-    return { valid: false, error: 'Scanned QR code is not a valid URL.' }
+    return { valid: false, error: 'Scanned QR code is not a valid URL or app link.' }
   }
 
   const configuredFrontend = (import.meta.env?.VITE_FRONTEND_URL || '').trim().replace(/\/$/, '')
-  const allowedOrigins = new Set([window.location.origin])
+  const allowedOrigins = new Set([window.location.origin, 'https://localhost', 'capacitor://localhost'])
   if (configuredFrontend) {
     try {
       allowedOrigins.add(new URL(configuredFrontend).origin)
@@ -93,6 +95,13 @@ export function parseAppQrUrl(rawText) {
     return { valid: true, type: 'cafe', id: cafeId, table, route }
   }
 
+  const stallMatch = parsedUrl.pathname.match(/^\/s\/(\d+)(?:\/menu)?\/?$/i)
+  if (stallMatch) {
+    const stallId = stallMatch[1]
+    const route = `/s/${stallId}${table ? `?table=${encodeURIComponent(table)}` : ''}`
+    return { valid: true, type: 'stall', id: stallId, table, route }
+  }
+
   const fcMatch = parsedUrl.pathname.match(/^\/fc\/(\d+)(?:\/menu)?\/?$/i)
   if (fcMatch) {
     const foodCourtId = fcMatch[1]
@@ -102,7 +111,7 @@ export function parseAppQrUrl(rawText) {
 
   return {
     valid: false,
-    error: 'Unrecognized QR route. Expected a Cafe (/c/:id/menu) or Food Court (/fc/:id) link.',
+    error:
+      'Unrecognized QR route. Expected a Cafe (/c/:id/menu), Stall (/s/:id), or Food Court (/fc/:id) link.',
   }
 }
-

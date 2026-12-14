@@ -12,6 +12,7 @@ from app.models.order import Order, OrderItem
 from app.models.user import User
 from app.models.variant import ItemVariant
 from app.routes.auth import (
+    admin_cafe_login_handler,
     change_password_handler,
     login_handler,
     me_handler,
@@ -59,7 +60,11 @@ from app.services.menu_service import (
     replace_item_variants,
 )
 from app.services.order_service import cancel_order, get_cafe_order, transition_order_status
-from app.services.subscription_service import check_cafe_plan_limit, check_cafe_write_allowed
+from app.services.subscription_service import (
+    check_cafe_plan_limit,
+    check_cafe_write_allowed,
+    check_stall_user_limit,
+)
 from app.utils.decorators import role_required
 from app.utils.error_handlers import BadRequestError, ConflictError, NotFoundError
 from app.utils.helpers import (
@@ -131,6 +136,11 @@ def update_cafe_handler():
         "tax_percent",
         "is_active",
         "is_open",
+        "token_prefix",
+        "online_incentive_type",
+        "online_incentive_value",
+        "online_incentive_cap",
+        "prioritise_paid_orders",
     ):
         if field in payload:
             setattr(cafe, field, payload[field])
@@ -172,8 +182,8 @@ def list_users_handler():
 
 @role_required("owner")
 def create_user_handler():
-    check_cafe_plan_limit(g.current_cafe_id, "staff")
     payload = user_create_schema.load(get_json_body())
+    check_cafe_plan_limit(g.current_cafe_id, "staff", target_role=payload["role"])
 
     if User.query.filter_by(email=payload["email"]).first() is not None:
         raise ConflictError("A user with this email already exists")
@@ -221,6 +231,10 @@ def update_user_handler(user_id: int):
 
     new_role = payload.get("role", user.role)
     new_active = payload.get("is_active", user.is_active)
+    if new_role != user.role:
+        check_stall_user_limit(
+            g.current_cafe_id, target_role=new_role, exclude_user_id=user.user_id
+        )
     if user.role == "owner" and user.is_active and (new_role != "owner" or not new_active):
         if _count_other_active_owners(g.current_cafe_id, user.user_id) == 0:
             raise ConflictError("Cannot deactivate or demote the last active owner")
@@ -971,12 +985,13 @@ def register_shared_routes(
     include_cafe_patch: bool = True,
     users_prefix: str = "/users",
     allow_user_write: bool = True,
+    login_view_func=login_handler,
 ) -> None:
     """Mount shared auth, cafe, staff/users, menu, and order handlers on a blueprint."""
     # Auth & Cafe Settings
     if include_register:
         bp.add_url_rule("/register", view_func=register_cafe_owner_handler, methods=["POST"])
-    bp.add_url_rule("/login", view_func=login_handler, methods=["POST"])
+    bp.add_url_rule("/login", view_func=login_view_func, methods=["POST"])
     bp.add_url_rule("/me", view_func=me_handler, methods=["GET"])
     bp.add_url_rule("/change-password", view_func=change_password_handler, methods=["POST"])
     bp.add_url_rule("/cafe", view_func=get_cafe_handler, methods=["GET"])
@@ -1144,4 +1159,5 @@ register_shared_routes(
     include_cafe_patch=True,
     users_prefix="/users",
     allow_user_write=True,
+    login_view_func=admin_cafe_login_handler,
 )

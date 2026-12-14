@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Edit2, Plus, Store, Trash2 } from 'lucide-react'
+import { Download, Edit2, Plus, Store, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { foodCourtApi } from '../../../api'
+import { downloadBlob } from '../../../utils/fileDownload'
 import {
   Badge,
   Button,
@@ -86,6 +87,16 @@ export function FcManagerStallsPage() {
       toast.error(parseApiError(err, 'Failed to assign stall').message)
     } finally {
       setAssigning(false)
+    }
+  }
+
+  const handleDownloadStallQr = async (stall) => {
+    try {
+      const blob = await foodCourtApi.downloadStallQrPngBlob(stall.cafe_id)
+      downloadBlob(blob, `stall-${stall.cafe_id}-qr.png`)
+      toast.success(`Downloaded ${stall.name} QR PNG`)
+    } catch (err) {
+      toast.error(parseApiError(err, 'Failed to download stall QR').message)
     }
   }
 
@@ -205,6 +216,8 @@ export function FcManagerStallsPage() {
                     Owner: <span className="font-semibold">{stall.owner_name}</span>
                   </p>
                   <p>
+                    Token Prefix:{' '}
+                    <span className="font-mono font-bold">{stall.token_prefix || 'A'}</span> •{' '}
                     Tax: <span className="font-semibold">{stall.tax_percent}%</span> • Currency:{' '}
                     <span className="font-semibold">{stall.currency}</span>
                   </p>
@@ -217,7 +230,15 @@ export function FcManagerStallsPage() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#efe5d8] dark:border-[#362820]">
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-[#efe5d8] dark:border-[#362820]">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => handleDownloadStallQr(stall)}
+                  leftIcon={<Download className="h-3.5 w-3.5" />}
+                >
+                  QR PNG
+                </Button>
                 <Button
                   variant="outline"
                   size="sm"

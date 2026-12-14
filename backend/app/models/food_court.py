@@ -191,7 +191,7 @@ class FoodCourtOrder(db.Model):
             return "preparing"
         return "pending"
 
-    def to_dict(self, include_sub_orders: bool = True) -> dict:
+    def to_dict(self, include_sub_orders: bool = True, include_pickup_code: bool = False) -> dict:
         derived = self.derive_status_from_orders(self.sub_orders) if self.sub_orders else self.status
         data = {
             "fc_order_id": self.fc_order_id,
@@ -215,7 +215,9 @@ class FoodCourtOrder(db.Model):
         if include_sub_orders:
             sub_list = []
             for sub in self.sub_orders:
-                sub_dict = sub.to_dict(include_items=True)
+                sub_dict = sub.to_dict(
+                    include_items=True, include_pickup_code=include_pickup_code
+                )
                 sub_dict["cafe_name"] = sub.cafe.name if sub.cafe else f"Stall #{sub.cafe_id}"
                 sub_dict["cafe_slug"] = sub.cafe.slug if sub.cafe else None
                 sub_dict["cuisine"] = sub.cafe.cuisine if sub.cafe else None
@@ -223,7 +225,12 @@ class FoodCourtOrder(db.Model):
                 sub_list.append(sub_dict)
             data["sub_orders"] = sub_list
             data["ready_stalls"] = [
-                {"order_id": s["order_id"], "cafe_id": s["cafe_id"], "cafe_name": s["cafe_name"]}
+                {
+                    "order_id": s["order_id"],
+                    "cafe_id": s["cafe_id"],
+                    "cafe_name": s["cafe_name"],
+                    "token_label": s.get("token_label"),
+                }
                 for s in sub_list
                 if s["status"] == "ready"
             ]

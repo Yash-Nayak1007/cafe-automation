@@ -127,7 +127,14 @@ export const FoodCourtBillReceipt = forwardRef(function FoodCourtBillReceipt(
                   {sub.cafe_name || `Stall #${sub.cafe_id}`}
                 </h2>
                 <p style={{ color: '#6d472c' }} className="text-xs">
-                  Token #{sub.order_id} • Status: {sub.status.toUpperCase()}
+                  Token: <strong>{sub.token_label || `#${sub.order_id}`}</strong>
+                  {sub.pickup_code ? (
+                    <>
+                      {' '}• Pickup Code: <strong style={{ color: '#9c4a11' }}>{sub.pickup_code}</strong>{' '}
+                      <span>(Show at counter)</span>
+                    </>
+                  ) : null}{' '}
+                  • Status: {sub.status.toUpperCase()}
                 </p>
               </div>
               <span style={{ color: '#9c4a11' }} className="text-sm font-bold">
@@ -187,6 +194,14 @@ export const FoodCourtBillReceipt = forwardRef(function FoodCourtBillReceipt(
                 <div className="flex justify-between" style={{ color: '#15803d' }}>
                   <span>Discount ({sub.discount_code})</span>
                   <span>-{formatCurrency(sub.discount_amount, sub.currency || currency)}</span>
+                </div>
+              )}
+              {Number(sub.online_discount_amount) > 0 && (
+                <div className="flex justify-between" style={{ color: '#15803d' }}>
+                  <span>Online Payment Incentive</span>
+                  <span>
+                    -{formatCurrency(sub.online_discount_amount, sub.currency || currency)}
+                  </span>
                 </div>
               )}
               <div className="flex justify-between">

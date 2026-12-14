@@ -6,6 +6,7 @@ from app.models.discount import Discount
 from app.models.food_court import FoodCourt, FoodCourtOrder, FoodCourtTable
 from app.models.menu_item import MenuItem
 from app.models.order import Order, OrderItem, OrderItemAddon
+from app.models.push_subscription import PushSubscription
 from app.models.platform import (
     Announcement,
     AuditLog,
@@ -39,6 +40,7 @@ __all__ = [
     "Order",
     "OrderItem",
     "OrderItemAddon",
+    "PushSubscription",
     "Plan",
     "Subscription",
     "SubscriptionCoupon",

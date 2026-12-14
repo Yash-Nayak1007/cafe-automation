@@ -15,6 +15,8 @@ import {
   Textarea,
 } from '../../components'
 import { QrManagementView } from '../../components/qr/QrManagementView'
+import { StallQrSheetView } from '../../components/qr/StallQrSheetView'
+import { downloadBlob } from '../../utils/fileDownload'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { useAuthStore } from '../../store/authStore'
 import { parseApiError } from '../../utils/apiErrors'
@@ -299,6 +301,7 @@ export function SuperAdminFoodCourtsPage() {
             <div className="flex flex-wrap gap-2 border-b border-[#e5d5c1] dark:border-[#433227] pb-3">
               {[
                 { id: 'stalls', label: 'Stalls & Managers' },
+                { id: 'stall_qrs', label: 'Stall QRs (A4 Sheet)' },
                 { id: 'qr', label: 'Table QR Generator' },
                 { id: 'reports', label: '30d Sales Report' },
               ].map((t) => (
@@ -329,20 +332,37 @@ export function SuperAdminFoodCourtsPage() {
                         <div>
                           <p className="font-bold">{s.name}</p>
                           <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">
-                            {s.cuisine || 'General'} • #{s.cafe_id}
+                            {s.cuisine || 'General'} • Token {s.token_prefix || 'A'} • #{s.cafe_id}
                           </p>
                         </div>
-                        {isSuper && (
+                        <div className="flex items-center gap-1">
                           <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleRemoveStall(s.cafe_id)}
-                            className="text-[#b91c1c]"
-                            aria-label={`Remove ${s.name}`}
+                            variant="outline"
+                            size="sm"
+                            onClick={async () => {
+                              try {
+                                const blob = await superAdminApi.downloadCafeQrPngBlob(s.cafe_id)
+                                downloadBlob(blob, `stall-${s.cafe_id}-qr.png`)
+                                toast.success(`Downloaded QR for ${s.name}`)
+                              } catch (err) {
+                                toast.error(parseApiError(err, 'Failed to download QR').message)
+                              }
+                            }}
                           >
-                            <Trash2 className="h-4 w-4" />
+                            QR PNG
                           </Button>
-                        )}
+                          {isSuper && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleRemoveStall(s.cafe_id)}
+                              className="text-[#b91c1c]"
+                              aria-label={`Remove ${s.name}`}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          )}
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -419,6 +439,10 @@ export function SuperAdminFoodCourtsPage() {
                   )}
                 </section>
               </div>
+            )}
+
+            {detailTab === 'stall_qrs' && (
+              <StallQrSheetView foodCourtId={selectedFc.food_court_id} />
             )}
 
             {detailTab === 'qr' && (

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ArrowRight, Receipt, Search, ShoppingBag } from 'lucide-react'
-import { Link, useOutletContext, useParams } from 'react-router-dom'
+import { Link, useOutletContext } from 'react-router-dom'
 import { customerApi } from '../../api'
 import {
   Badge,
@@ -13,12 +13,14 @@ import {
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { loadRecentOrderIds, useCartStore } from '../../store/cartStore'
 import { parseApiError } from '../../utils/apiErrors'
+import { useOutletRouteContext } from '../../utils/customerPaths'
 import { formatCurrency, formatDateTime } from '../../utils/formatters'
 import { ORDER_STATUS_META, PAYMENT_STATUS_META } from '../../utils/orderHelpers'
 
 export function OrderLookupPage() {
-  const { cafeId } = useParams()
+  const { cafeId, basePath } = useOutletRouteContext()
   const { cafe } = useOutletContext() || {}
+  const outletBase = basePath || `/c/${cafeId}`
   const tableNo = useCartStore((s) => s.tableNo)
   useDocumentTitle(cafe?.name ? `Track Orders — ${cafe.name}` : 'Find My Orders')
 
@@ -134,7 +136,12 @@ export function OrderLookupPage() {
           ) : (
             <div className="space-y-3">
               {orders.map((order) => (
-                <OrderSummaryRow key={order.order_id} cafeId={cafeId} order={order} currency={currency} />
+                <OrderSummaryRow
+                  key={order.order_id}
+                  outletBase={outletBase}
+                  order={order}
+                  currency={currency}
+                />
               ))}
             </div>
           )}
@@ -146,7 +153,12 @@ export function OrderLookupPage() {
           <h2 className="text-base font-bold">Recent Orders on This Device</h2>
           <div className="space-y-3">
             {recentOrders.map((order) => (
-              <OrderSummaryRow key={order.order_id} cafeId={cafeId} order={order} currency={currency} />
+              <OrderSummaryRow
+                key={order.order_id}
+                outletBase={outletBase}
+                order={order}
+                currency={currency}
+              />
             ))}
           </div>
         </section>
@@ -155,7 +167,7 @@ export function OrderLookupPage() {
   )
 }
 
-function OrderSummaryRow({ cafeId, order, currency }) {
+function OrderSummaryRow({ outletBase, order, currency }) {
   const statusMeta = ORDER_STATUS_META[order.status] || { label: order.status, tone: 'neutral' }
   const payMeta = PAYMENT_STATUS_META[order.payment_status] || {
     label: order.payment_status,
@@ -166,6 +178,11 @@ function OrderSummaryRow({ cafeId, order, currency }) {
     <div className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
       <div className="space-y-1">
         <div className="flex flex-wrap items-center gap-2">
+          {order.token_label && (
+            <span className="rounded-lg bg-[#27160c] text-white px-2 py-0.5 text-xs font-black">
+              {order.token_label}
+            </span>
+          )}
           <span className="font-bold text-base">Order #{order.order_id}</span>
           <Badge tone={statusMeta.tone} dot>
             {statusMeta.label}
@@ -180,12 +197,12 @@ function OrderSummaryRow({ cafeId, order, currency }) {
 
       <div className="flex items-center justify-between sm:justify-end gap-3">
         <span className="font-bold text-base">{formatCurrency(order.total, currency)}</span>
-        <Link to={`/c/${cafeId}/orders/${order.order_id}/bill`}>
+        <Link to={`${outletBase}/orders/${order.order_id}/bill`}>
           <Button variant="outline" size="sm" leftIcon={<Receipt className="h-4 w-4" />}>
             Bill
           </Button>
         </Link>
-        <Link to={`/c/${cafeId}/orders/${order.order_id}`}>
+        <Link to={`${outletBase}/orders/${order.order_id}`}>
           <Button size="sm" rightIcon={<ArrowRight className="h-4 w-4" />}>
             Track
           </Button>

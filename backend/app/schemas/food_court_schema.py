@@ -20,12 +20,14 @@ class FoodCourtStallAssignSchema(Schema):
     cuisine = fields.String(load_default=None, allow_none=True, validate=validate.Length(max=120))
     logo_url = fields.String(load_default=None, allow_none=True, validate=validate.Length(max=500))
     is_open = fields.Boolean(load_default=True)
+    token_prefix = fields.String(load_default=None, allow_none=True, validate=validate.Length(min=1, max=8))
 
 
 class FoodCourtStallUpdateSchema(Schema):
     cuisine = fields.String(allow_none=True, validate=validate.Length(max=120))
     logo_url = fields.String(allow_none=True, validate=validate.Length(max=500))
     is_open = fields.Boolean()
+    token_prefix = fields.String(allow_none=True, validate=validate.Length(min=1, max=8))
 
 
 class FoodCourtStallItemsSchema(Schema):
@@ -77,6 +79,9 @@ class FoodCourtQuoteSchema(Schema):
         required=True,
         validate=validate.Length(min=1),
     )
+    payment_mode = fields.String(
+        load_default=None, allow_none=True, validate=validate.OneOf(("online", "counter"))
+    )
 
     @pre_load
     def normalize_stalls(self, data, **kwargs):
@@ -99,6 +104,9 @@ class FoodCourtOrderCreateSchema(FoodCourtQuoteSchema):
     )
     payment_method = fields.String(
         load_default=None, allow_none=True, validate=validate.Length(max=50)
+    )
+    payment_mode = fields.String(
+        load_default=None, allow_none=True, validate=validate.OneOf(("online", "counter"))
     )
 
 
@@ -130,5 +138,8 @@ class FoodCourtOrderPaymentUpdateSchema(Schema):
     payment_status = fields.String(required=True, validate=validate.OneOf(VALID_PAYMENT_STATUSES))
     payment_method = fields.String(
         load_default=None, allow_none=True, validate=validate.Length(max=50)
+    )
+    payment_mode = fields.String(
+        load_default=None, allow_none=True, validate=validate.OneOf(("online", "counter"))
     )
 

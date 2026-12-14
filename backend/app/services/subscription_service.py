@@ -106,15 +106,96 @@ def check_cafe_write_allowed(cafe_id: int) -> Subscription | None:
     return sub
 
 
-def check_cafe_plan_limit(cafe_id: int, resource_type: str) -> None:
-    """Enforce plan limits (`max_items`, `max_staff`) and feature flags on resource creation."""
+def check_stall_user_limit(
+    cafe_id: int,
+    *,
+    target_role: str | None = None,
+    exclude_user_id: int | None = None,
+) -> None:
+    """Enforce food court stall user limits (default 3: 1 owner + up to 2 staff, configurable via Plan.limits)."""
     sub = check_cafe_write_allowed(cafe_id)
+    cafe = Cafe.query.filter_by(cafe_id=cafe_id).first()
+    if cafe is None:
+        return
+
+    is_stall = cafe.outlet_type == "stall" or cafe.food_court_id is not None
+    if not is_stall:
+        return
+
+    limits = (sub.plan.limits or {}) if (sub and sub.plan) else {}
+    max_stall_users = int(limits.get("max_stall_users", 3))
+    max_stall_owners = int(limits.get("max_stall_owners", 1))
+    max_stall_staff = max(0, max_stall_users - max_stall_owners)
+
+    base_q = User.query.filter(User.cafe_id == cafe_id)
+    if exclude_user_id is not None:
+        base_q = base_q.filter(User.user_id != exclude_user_id)
+
+    users = base_q.all()
+    if exclude_user_id is None and len(users) >= max_stall_users:
+        raise APIError(
+            f"Stall user limit reached: stalls allow up to {max_stall_users} users ({max_stall_owners} owner + up to {max_stall_staff} staff).",
+            status_code=402 if "max_stall_users" in limits else 400,
+            details={
+                "code": "STALL_USER_LIMIT_EXCEEDED",
+                "resource": "stall_users",
+                "limit": max_stall_users,
+                "current": len(users),
+            },
+        )
+
+    if target_role == "owner":
+        owner_count = sum(1 for u in users if u.role == "owner")
+        if owner_count >= max_stall_owners:
+            raise APIError(
+                f"Stall owner limit reached: a stall can have at most {max_stall_owners} owner account(s).",
+                status_code=400,
+                details={
+                    "code": "STALL_OWNER_LIMIT_EXCEEDED",
+                    "resource": "stall_owners",
+                    "limit": max_stall_owners,
+                    "current": owner_count,
+                },
+            )
+    elif target_role in ("manager", "staff"):
+        staff_count = sum(1 for u in users if u.role in ("manager", "staff"))
+        if staff_count >= max_stall_staff:
+            raise APIError(
+                f"Stall staff limit reached: a stall can have at most {max_stall_staff} staff account(s) alongside the owner.",
+                status_code=400,
+                details={
+                    "code": "STALL_STAFF_LIMIT_EXCEEDED",
+                    "resource": "stall_staff",
+                    "limit": max_stall_staff,
+                    "current": staff_count,
+                },
+            )
+
+
+def check_cafe_plan_limit(
+    cafe_id: int,
+    resource_type: str,
+    *,
+    target_role: str | None = None,
+    exclude_user_id: int | None = None,
+) -> None:
+    """Enforce plan limits (`max_items`, `max_staff`, `max_stall_users`) and feature flags on creation."""
+    sub = check_cafe_write_allowed(cafe_id)
+    cafe = Cafe.query.filter_by(cafe_id=cafe_id).first()
+
+    if resource_type == "staff" and cafe is not None and cafe.is_stall:
+        check_stall_user_limit(
+            cafe_id,
+            target_role=target_role,
+            exclude_user_id=exclude_user_id,
+        )
+        return
+
     if sub is None or sub.plan is None:
         return
 
     plan = sub.plan
     limits = plan.limits or {}
-    cafe = Cafe.query.filter_by(cafe_id=cafe_id).first()
     effective_flags = dict(plan.feature_flags or {})
     if cafe and isinstance(cafe.feature_overrides, dict):
         effective_flags.update(cafe.feature_overrides)

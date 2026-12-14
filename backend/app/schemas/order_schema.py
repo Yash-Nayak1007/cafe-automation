@@ -22,13 +22,19 @@ class OrderQuoteSchema(Schema):
         validate=validate.Length(min=1),
     )
     discount_code = fields.String(load_default=None, allow_none=True, validate=validate.Length(max=50))
+    payment_mode = fields.String(
+        load_default=None, allow_none=True, validate=validate.OneOf(("online", "counter"))
+    )
 
     @pre_load
     def normalize_code(self, data, **kwargs):
-        if isinstance(data, dict) and isinstance(data.get("discount_code"), str):
+        if isinstance(data, dict):
             updated = dict(data)
-            code = updated["discount_code"].strip().upper()
-            updated["discount_code"] = code or None
+            if isinstance(updated.get("discount_code"), str):
+                code = updated["discount_code"].strip().upper()
+                updated["discount_code"] = code or None
+            if isinstance(updated.get("payment_mode"), str):
+                updated["payment_mode"] = updated["payment_mode"].strip().lower() or None
             return updated
         return data
 
@@ -39,6 +45,20 @@ class CustomerOrderCreateSchema(OrderQuoteSchema):
     customer_name = fields.String(load_default=None, allow_none=True, validate=validate.Length(max=150))
     customer_phone = fields.String(load_default=None, allow_none=True, validate=validate.Length(max=30))
     payment_method = fields.String(load_default=None, allow_none=True, validate=validate.Length(max=50))
+    payment_mode = fields.String(
+        load_default=None, allow_none=True, validate=validate.OneOf(("online", "counter"))
+    )
+
+    @pre_load
+    def normalize_customer_fields(self, data, **kwargs):
+        if not isinstance(data, dict):
+            return data
+        updated = dict(data)
+        if isinstance(updated.get("table_no"), str):
+            updated["table_no"] = updated["table_no"].strip() or None
+        if isinstance(updated.get("payment_mode"), str):
+            updated["payment_mode"] = updated["payment_mode"].strip().lower() or None
+        return updated
 
 
 class AdminOrderUpdateSchema(Schema):
@@ -55,3 +75,19 @@ class OrderStatusUpdateSchema(Schema):
 class OrderPaymentUpdateSchema(Schema):
     payment_status = fields.String(required=True, validate=validate.OneOf(VALID_PAYMENT_STATUSES))
     payment_method = fields.String(load_default=None, allow_none=True, validate=validate.Length(max=50))
+
+
+class StallPickupVerifySchema(Schema):
+    token_label = fields.String(required=True, validate=validate.Length(min=1, max=24))
+    pickup_code = fields.String(required=True, validate=validate.Length(min=4, max=4))
+
+    @pre_load
+    def normalize_inputs(self, data, **kwargs):
+        if not isinstance(data, dict):
+            return data
+        updated = dict(data)
+        if isinstance(updated.get("token_label"), str):
+            updated["token_label"] = updated["token_label"].strip().upper()
+        if updated.get("pickup_code") is not None:
+            updated["pickup_code"] = str(updated["pickup_code"]).strip()
+        return updated

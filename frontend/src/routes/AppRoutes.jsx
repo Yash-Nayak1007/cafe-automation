@@ -18,6 +18,7 @@ import { OrderTrackingPage } from '../pages/customer/OrderTrackingPage'
 import { ScanQrPage } from '../pages/customer/ScanQrPage'
 import { FoodCourtBillPage } from '../pages/foodcourt/FoodCourtBillPage'
 import { FoodCourtCheckoutPage } from '../pages/foodcourt/FoodCourtCheckoutPage'
+import { FoodCourtDisplayPage } from '../pages/foodcourt/FoodCourtDisplayPage'
 import { FoodCourtMenuPage } from '../pages/foodcourt/FoodCourtMenuPage'
 import { FoodCourtOrderLookupPage } from '../pages/foodcourt/FoodCourtOrderLookupPage'
 import { FoodCourtOrderTrackingPage } from '../pages/foodcourt/FoodCourtOrderTrackingPage'
@@ -43,6 +44,7 @@ import { OwnerOrdersPage } from '../pages/owner/OwnerOrdersPage'
 import { OwnerQrPage } from '../pages/owner/OwnerQrPage'
 import { OwnerSettingsPage } from '../pages/owner/OwnerSettingsPage'
 import { OwnerStaffPage } from '../pages/owner/OwnerStaffPage'
+import { StallConsolePage } from '../pages/stall/StallConsolePage'
 import { SuperAdminBillingPage } from '../pages/superadmin/SuperAdminBillingPage'
 import { SuperAdminCafesPage } from '../pages/superadmin/SuperAdminCafesPage'
 import { SuperAdminDashboardPage } from '../pages/superadmin/SuperAdminDashboardPage'
@@ -78,6 +80,12 @@ export function AppRoutes() {
       <Route path="/" element={<CafeDirectoryPage />} />
       <Route path="/scan" element={<ScanQrPage />} />
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/superadmin/login" element={<LoginPage portal="superadmin" />} />
+      <Route path="/owner/login" element={<LoginPage portal="owner" />} />
+      <Route path="/manager/login" element={<LoginPage portal="manager" />} />
+      <Route path="/stall/login" element={<LoginPage portal="stall" />} />
+      <Route path="/foodcourt/manage/login" element={<LoginPage portal="fc_manager" />} />
+      <Route path="/kitchen/login" element={<LoginPage portal="kitchen" />} />
       <Route path="/register" element={<RegisterCafePage />} />
 
       {/* Customer QR Ordering Flow */}
@@ -89,6 +97,19 @@ export function AppRoutes() {
         <Route path="orders/:orderId" element={<OrderTrackingPage />} />
         <Route path="orders/:orderId/bill" element={<BillPage />} />
       </Route>
+
+      {/* Per-Stall Customer QR Ordering Flow */}
+      <Route path="/s/:stallId" element={<CustomerRouteShell />}>
+        <Route index element={<CustomerMenuPage />} />
+        <Route path="menu" element={<CustomerMenuPage />} />
+        <Route path="checkout" element={<CustomerCheckoutPage />} />
+        <Route path="orders" element={<OrderLookupPage />} />
+        <Route path="orders/:orderId" element={<OrderTrackingPage />} />
+        <Route path="orders/:orderId/bill" element={<BillPage />} />
+      </Route>
+
+      {/* Public Food Court TV Now Ready Display */}
+      <Route path="/fc/:foodCourtId/display" element={<FoodCourtDisplayPage />} />
 
       {/* Food Court Customer QR Ordering Flow */}
       <Route path="/fc/:foodCourtId" element={<FoodCourtRouteShell />}>
@@ -108,6 +129,10 @@ export function AppRoutes() {
         }
       >
         <Route path="/change-password" element={<ChangePasswordPage />} />
+      </Route>
+
+      <Route element={<ProtectedRoute allowedRoles={['owner', 'manager', 'staff']} />}>
+        <Route path="/stall/console" element={<StallConsolePage />} />
       </Route>
 
       <Route element={<ProtectedRoute allowedRoles={['owner', 'manager', 'staff']} />}>

@@ -60,6 +60,12 @@ export const superAdminApi = {
     const { data } = await apiClient.post(`/superadmin/cafes/${cafeId}/impersonate`)
     return data
   },
+  async downloadCafeQrPngBlob(cafeId) {
+    const { data } = await apiClient.get(`/superadmin/cafes/${cafeId}/qr/png`, {
+      responseType: 'blob',
+    })
+    return data
+  },
   async exportCafeData(cafeId) {
     const { data } = await apiClient.get(`/superadmin/cafes/${cafeId}/export`)
     return data

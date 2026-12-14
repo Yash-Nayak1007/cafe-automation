@@ -12,6 +12,7 @@ from app.models.menu_item import MenuItem
 from app.models.order import Order, OrderItem, OrderItemAddon
 from app.models.user import User
 from app.routes.admin import register_shared_routes
+from app.routes.auth import owner_login_handler
 from app.schemas.discount_schema import DiscountCreateSchema, DiscountUpdateSchema
 from app.services.subscription_service import (
     check_cafe_plan_limit,
@@ -367,4 +368,5 @@ register_shared_routes(
     include_cafe_patch=True,
     users_prefix="/staff",
     allow_user_write=True,
+    login_view_func=owner_login_handler,
 )

@@ -26,6 +26,14 @@ class Cafe(db.Model):
             "status IN ('pending_approval', 'active', 'suspended', 'rejected', 'deleted')",
             name="ck_cafes_status",
         ),
+        CheckConstraint(
+            "outlet_type IN ('cafe', 'stall')",
+            name="ck_cafes_outlet_type",
+        ),
+        CheckConstraint(
+            "online_incentive_type IN ('none', 'percent', 'flat')",
+            name="ck_cafes_online_incentive_type",
+        ),
     )
 
     cafe_id = db.Column(db.Integer, primary_key=True)
@@ -35,6 +43,8 @@ class Cafe(db.Model):
         nullable=True,
         index=True,
     )
+    outlet_type = db.Column(String(20), nullable=False, default="cafe", server_default="cafe")
+    token_prefix = db.Column(String(8), nullable=False, default="A", server_default="A")
     name = db.Column(String(150), nullable=False)
     slug = db.Column(String(150), unique=True, nullable=False, index=True)
     owner_name = db.Column(String(150), nullable=False)
@@ -60,6 +70,16 @@ class Cafe(db.Model):
     approved_at = db.Column(DateTime(timezone=True), nullable=True)
     approved_by = db.Column(Integer, nullable=True)
     feature_overrides = db.Column(db.JSON, nullable=True)
+    online_incentive_type = db.Column(
+        String(20), nullable=False, default="none", server_default="none"
+    )
+    online_incentive_value = db.Column(
+        Numeric(10, 2), nullable=False, default=Decimal("0.00"), server_default="0.00"
+    )
+    online_incentive_cap = db.Column(Numeric(10, 2), nullable=True)
+    prioritise_paid_orders = db.Column(
+        Boolean, nullable=False, default=True, server_default=db.true()
+    )
     created_at = db.Column(
         DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now()
     )
@@ -102,10 +122,16 @@ class Cafe(db.Model):
         order_by="SupportTicket.created_at.desc()",
     )
 
+    @property
+    def is_stall(self) -> bool:
+        return self.outlet_type == "stall" or self.food_court_id is not None
+
     def to_dict(self) -> dict:
         return {
             "cafe_id": self.cafe_id,
             "food_court_id": self.food_court_id,
+            "outlet_type": self.outlet_type or ("stall" if self.food_court_id else "cafe"),
+            "token_prefix": self.token_prefix or "A",
             "name": self.name,
             "slug": self.slug,
             "owner_name": self.owner_name,
@@ -120,6 +146,16 @@ class Cafe(db.Model):
             "is_open": self.is_open,
             "status": self.status,
             "block_customer_orders": self.block_customer_orders,
+            "online_incentive_type": self.online_incentive_type or "none",
+            "online_incentive_value": float(self.online_incentive_value)
+            if self.online_incentive_value is not None
+            else 0.0,
+            "online_incentive_cap": float(self.online_incentive_cap)
+            if self.online_incentive_cap is not None
+            else None,
+            "prioritise_paid_orders": bool(
+                True if self.prioritise_paid_orders is None else self.prioritise_paid_orders
+            ),
             "suspended_at": self.suspended_at.isoformat() if self.suspended_at else None,
             "suspension_reason": self.suspension_reason,
             "deleted_at": self.deleted_at.isoformat() if self.deleted_at else None,
