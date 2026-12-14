@@ -2,7 +2,8 @@ from datetime import datetime, timezone
 from decimal import Decimal
 
 from flask import current_app, request
-from sqlalchemy import func
+from sqlalchemy import func, inspect as sa_inspect
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from app.extensions import db
 from app.models.addon import AddonGroup
@@ -297,4 +298,78 @@ def export_cafe_data_bundle(cafe: Cafe) -> dict:
         "subscriptions": [s.to_dict(include_plan=True) for s in subscriptions],
         "invoices": [i.to_dict() for i in invoices],
     }
+
+
+def ensure_bootstrap_super_admin(
+    *,
+    email: str | None = None,
+    password: str | None = None,
+    name: str | None = None,
+) -> User | None:
+    """Idempotently create a default active super_admin user if none exists yet."""
+    target_email = (
+        email
+        or current_app.config.get("SUPERADMIN_EMAIL")
+        or "admin@platform.local"
+    ).strip().lower()
+    target_password = (
+        password
+        or current_app.config.get("SUPERADMIN_PASSWORD")
+        or "Admin@123"
+    )
+    target_name = (
+        name
+        or current_app.config.get("SUPERADMIN_NAME")
+        or "Platform Super Admin"
+    ).strip() or "Platform Super Admin"
+
+    if not target_email or not target_password:
+        return None
+
+    try:
+        inspector = sa_inspect(db.engine)
+        if not inspector.has_table("users"):
+            return None
+        user_cols = {col["name"] for col in inspector.get_columns("users")}
+        if "platform_role" not in user_cols:
+            return None
+
+        existing_super_admin = User.query.filter_by(
+            role="admin", platform_role="super_admin", is_active=True
+        ).first()
+        if existing_super_admin is not None:
+            return existing_super_admin
+
+        existing_by_email = User.query.filter(func.lower(User.email) == target_email).first()
+        if existing_by_email is not None:
+            current_app.logger.warning(
+                "Super admin bootstrap skipped: account %s already exists with role=%s, platform_role=%s, is_active=%s",
+                target_email,
+                existing_by_email.role,
+                existing_by_email.platform_role,
+                existing_by_email.is_active,
+            )
+            return existing_by_email
+
+        admin_user = User(
+            cafe_id=None,
+            food_court_id=None,
+            name=target_name,
+            email=target_email,
+            role="admin",
+            platform_role="super_admin",
+            is_active=True,
+        )
+        admin_user.set_password(target_password)
+        db.session.add(admin_user)
+        db.session.commit()
+        current_app.logger.info("Bootstrapped super admin account: %s", target_email)
+        return admin_user
+    except IntegrityError:
+        db.session.rollback()
+        return User.query.filter(func.lower(User.email) == target_email).first()
+    except SQLAlchemyError as exc:
+        db.session.rollback()
+        current_app.logger.warning("Super admin bootstrap skipped due to DB error: %s", exc)
+        return None
 

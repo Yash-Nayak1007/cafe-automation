@@ -103,4 +103,18 @@ def create_app(config_name: str | None = None) -> Flask:
     app.register_blueprint(super_admin_bp)
 
     register_error_handlers(app)
+
+    if selected_config != "testing":
+        if os.getenv("SUPERADMIN_EMAIL"):
+            app.config["SUPERADMIN_EMAIL"] = os.getenv("SUPERADMIN_EMAIL").strip().lower()
+        if os.getenv("SUPERADMIN_PASSWORD"):
+            app.config["SUPERADMIN_PASSWORD"] = os.getenv("SUPERADMIN_PASSWORD")
+        if os.getenv("SUPERADMIN_NAME"):
+            app.config["SUPERADMIN_NAME"] = os.getenv("SUPERADMIN_NAME").strip()
+
+        from app.services.super_admin_service import ensure_bootstrap_super_admin
+
+        with app.app_context():
+            ensure_bootstrap_super_admin()
+
     return app

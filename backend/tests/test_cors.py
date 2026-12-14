@@ -81,6 +81,10 @@ def test_cors_headers_on_error_responses(app, client):
 
 
 def test_cors_origins_env_parsing_and_fallback(monkeypatch):
+    monkeypatch.setattr(
+        "app.services.super_admin_service.ensure_bootstrap_super_admin",
+        lambda: None,
+    )
     assert _parse_origins(None) == DEFAULT_CORS_ORIGINS
     assert _parse_origins("") == DEFAULT_CORS_ORIGINS
     assert _parse_origins(" , * ") == DEFAULT_CORS_ORIGINS

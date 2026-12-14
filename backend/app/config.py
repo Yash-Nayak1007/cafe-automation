@@ -55,6 +55,9 @@ class BaseConfig:
 
     CORS_ORIGINS = _parse_origins(os.getenv("CORS_ORIGINS"))
     FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip("/")
+    SUPERADMIN_EMAIL = (os.getenv("SUPERADMIN_EMAIL") or "admin@platform.local").strip().lower()
+    SUPERADMIN_PASSWORD = os.getenv("SUPERADMIN_PASSWORD") or "Admin@123"
+    SUPERADMIN_NAME = (os.getenv("SUPERADMIN_NAME") or "Platform Super Admin").strip()
 
     RAZORPAY_KEY_ID = os.getenv("RAZORPAY_KEY_ID", "")
     RAZORPAY_KEY_SECRET = os.getenv("RAZORPAY_KEY_SECRET", "")

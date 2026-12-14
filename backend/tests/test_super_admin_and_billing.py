@@ -368,3 +368,60 @@ def test_plan_limits_gst_invoices_read_only_expiry_and_analytics(client, app):
     saved = settings_res.get_json()["settings"]
     assert saved["default_tax_percent"]["value"] == 6.0
     assert "razorpay_key_secret" not in saved
+
+
+def test_bootstrap_super_admin_and_full_login_flow(client, app):
+    from app.services.super_admin_service import ensure_bootstrap_super_admin
+
+    with app.app_context():
+        # Initially no super admin exists in fresh test DB -> login fails with 401
+        assert (
+            client.post(
+                "/superadmin/login",
+                json={"email": "admin@platform.local", "password": "Admin@123"},
+            ).status_code
+            == 401
+        )
+
+        # Bootstrap creates default super admin idempotently
+        created = ensure_bootstrap_super_admin()
+        assert created is not None
+        assert created.email == "admin@platform.local"
+        assert created.role == "admin"
+        assert created.platform_role == "super_admin"
+
+        # Repeating bootstrap does not duplicate or reset password if changed
+        created.set_password("CustomPass@999")
+        db.session.commit()
+        rechecked = ensure_bootstrap_super_admin()
+        assert rechecked.user_id == created.user_id
+        assert rechecked.check_password("CustomPass@999")
+
+        # Reset back to default password and verify case-insensitive login + /auth/me + /superadmin/*
+        rechecked.set_password("Admin@123")
+        db.session.commit()
+
+    bad_pw = client.post(
+        "/superadmin/login",
+        json={"email": "admin@platform.local", "password": "WrongPassword"},
+    )
+    assert bad_pw.status_code == 401
+
+    login_res = client.post(
+        "/superadmin/login",
+        json={"email": "  Admin@Platform.Local  ", "password": "Admin@123"},
+    )
+    assert login_res.status_code == 200, login_res.get_json()
+    token = login_res.get_json()["access_token"]
+    assert token
+
+    me_res = client.get("/auth/me", headers=auth_headers(token))
+    assert me_res.status_code == 200
+    assert me_res.get_json()["user"]["role"] == "admin"
+    assert me_res.get_json()["user"]["platform_role"] == "super_admin"
+
+    analytics_res = client.get("/superadmin/analytics", headers=auth_headers(token))
+    assert analytics_res.status_code == 200
+
+    cafes_res = client.get("/superadmin/cafes", headers=auth_headers(token))
+    assert cafes_res.status_code == 200
