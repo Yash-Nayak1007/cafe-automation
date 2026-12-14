@@ -8,6 +8,12 @@ from dotenv import load_dotenv
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 
+DEFAULT_CORS_ORIGINS = [
+    "https://cafe-automation-oox9.netlify.app",
+    "http://localhost:5173",
+]
+
+
 def _parse_bool(value: str | None, default: bool = False) -> bool:
     if value is None:
         return default
@@ -15,9 +21,15 @@ def _parse_bool(value: str | None, default: bool = False) -> bool:
 
 
 def _parse_origins(value: str | None) -> list[str]:
+    """Parse comma-separated CORS origins, trimming whitespace and trailing slashes."""
     if not value:
-        return ["http://localhost:5173"]
-    return [origin.strip() for origin in value.split(",") if origin.strip()]
+        return list(DEFAULT_CORS_ORIGINS)
+    origins: list[str] = []
+    for raw in value.split(","):
+        origin = raw.strip().rstrip("/")
+        if origin and origin != "*" and origin not in origins:
+            origins.append(origin)
+    return origins or list(DEFAULT_CORS_ORIGINS)
 
 
 class BaseConfig:
@@ -41,7 +53,7 @@ class BaseConfig:
     JWT_HEADER_NAME = "Authorization"
     JWT_HEADER_TYPE = "Bearer"
 
-    CORS_ORIGINS = _parse_origins(os.getenv("CORS_ORIGINS", "http://localhost:5173"))
+    CORS_ORIGINS = _parse_origins(os.getenv("CORS_ORIGINS"))
     FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip("/")
 
     RAZORPAY_KEY_ID = os.getenv("RAZORPAY_KEY_ID", "")
@@ -67,7 +79,7 @@ class TestingConfig(BaseConfig):
     TESTING = True
     SQLALCHEMY_DATABASE_URI = os.getenv("TEST_DATABASE_URL", "sqlite:///:memory:")
     SQLALCHEMY_ENGINE_OPTIONS = {}
-    CORS_ORIGINS = ["http://localhost:5173"]
+    CORS_ORIGINS = list(DEFAULT_CORS_ORIGINS)
     FRONTEND_URL = "http://localhost:5173"
     RAZORPAY_KEY_ID = os.getenv("RAZORPAY_KEY_ID", "rzp_test_demo_key_id")
     RAZORPAY_KEY_SECRET = os.getenv("RAZORPAY_KEY_SECRET", "rzp_test_demo_key_secret")
