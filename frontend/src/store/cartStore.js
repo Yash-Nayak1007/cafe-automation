@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { loadQrSessionContext, saveQrSessionContext } from '../utils/qrSession'
 
 const CART_STORAGE_KEY = 'cafe_customer_cart'
 const RECENT_ORDERS_KEY = 'cafe_recent_orders'
@@ -79,15 +80,24 @@ export const useCartStore = create((set, get) => ({
     const numCafeId = Number(cafeId)
     const current = get()
     const isSwitchingCafe = current.cafeId !== null && current.cafeId !== numCafeId
+    const sessionCtx = loadQrSessionContext()
+    const sessionTable =
+      sessionCtx && sessionCtx.type === 'cafe' && Number(sessionCtx.id) === numCafeId
+        ? sessionCtx.tableNo
+        : ''
+
+    const resolvedTable =
+      tableFromUrl !== null && tableFromUrl !== undefined && tableFromUrl !== ''
+        ? String(tableFromUrl)
+        : isSwitchingCafe
+          ? sessionTable || ''
+          : current.tableNo || sessionTable || ''
+
+    saveQrSessionContext({ type: 'cafe', id: numCafeId, tableNo: resolvedTable })
 
     const nextState = {
       cafeId: numCafeId,
-      tableNo:
-        tableFromUrl !== null && tableFromUrl !== undefined && tableFromUrl !== ''
-          ? String(tableFromUrl)
-          : isSwitchingCafe
-            ? ''
-            : current.tableNo,
+      tableNo: resolvedTable,
       discountCode: isSwitchingCafe ? '' : current.discountCode,
       items: isSwitchingCafe ? [] : current.items,
     }
@@ -96,7 +106,11 @@ export const useCartStore = create((set, get) => ({
   },
 
   setTableNo: (tableNo) => {
-    const nextState = { ...get(), tableNo }
+    const current = get()
+    if (current.cafeId) {
+      saveQrSessionContext({ type: 'cafe', id: current.cafeId, tableNo })
+    }
+    const nextState = { ...current, tableNo }
     persistCart(nextState)
     set({ tableNo })
   },

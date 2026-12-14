@@ -42,16 +42,23 @@ class BaseConfig:
     JWT_HEADER_TYPE = "Bearer"
 
     CORS_ORIGINS = _parse_origins(os.getenv("CORS_ORIGINS", "http://localhost:5173"))
+    FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip("/")
 
     RAZORPAY_KEY_ID = os.getenv("RAZORPAY_KEY_ID", "")
     RAZORPAY_KEY_SECRET = os.getenv("RAZORPAY_KEY_SECRET", "")
     RAZORPAY_MOCK_MODE = _parse_bool(os.getenv("RAZORPAY_MOCK_MODE"), default=False)
+    RAZORPAY_WEBHOOK_SECRET = os.getenv("RAZORPAY_WEBHOOK_SECRET", "")
+    VAPID_PUBLIC_KEY = os.getenv("VAPID_PUBLIC_KEY", "")
+    VAPID_PRIVATE_KEY = os.getenv("VAPID_PRIVATE_KEY", "")
+    VAPID_SUBJECT = os.getenv("VAPID_SUBJECT", "mailto:support@cafe-automation.local")
+    _ENV_AUTO_REFRESH = False
 
 
 class DevelopmentConfig(BaseConfig):
     """Development environment configuration."""
 
     DEBUG = True
+    _ENV_AUTO_REFRESH = True
 
 
 class TestingConfig(BaseConfig):
@@ -60,6 +67,8 @@ class TestingConfig(BaseConfig):
     TESTING = True
     SQLALCHEMY_DATABASE_URI = os.getenv("TEST_DATABASE_URL", "sqlite:///:memory:")
     SQLALCHEMY_ENGINE_OPTIONS = {}
+    CORS_ORIGINS = ["http://localhost:5173"]
+    FRONTEND_URL = "http://localhost:5173"
     RAZORPAY_KEY_ID = os.getenv("RAZORPAY_KEY_ID", "rzp_test_demo_key_id")
     RAZORPAY_KEY_SECRET = os.getenv("RAZORPAY_KEY_SECRET", "rzp_test_demo_key_secret")
     RAZORPAY_MOCK_MODE = True

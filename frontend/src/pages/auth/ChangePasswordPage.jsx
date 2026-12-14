@@ -7,12 +7,12 @@ import { Button, Input, ThemeToggle } from '../../components'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { useAuthStore } from '../../store/authStore'
 import { parseApiError } from '../../utils/apiErrors'
-import { getHomeRouteForRole } from '../../utils/roleRouting'
+import { getHomeRouteForRole, getPortalConfig } from '../../utils/roleRouting'
 
 export function ChangePasswordPage() {
   useDocumentTitle('Change Password')
   const navigate = useNavigate()
-  const { user } = useAuthStore()
+  const { activePortal, user, cafe } = useAuthStore()
 
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
@@ -22,7 +22,8 @@ export function ChangePasswordPage() {
   const [fieldErrors, setFieldErrors] = useState({})
 
   const handleBack = () => {
-    navigate(getHomeRouteForRole(user?.role))
+    const portalHome = getPortalConfig(activePortal)?.homeRoute
+    navigate(portalHome || getHomeRouteForRole(user?.role, cafe))
   }
 
   const handleSubmit = async (e) => {

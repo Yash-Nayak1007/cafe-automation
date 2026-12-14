@@ -1,17 +1,6 @@
 import { apiClient } from '../api/client'
 import { parseApiError } from '../utils/apiErrors'
 
-/**
- * Payment Gateway Abstraction (Razorpay Test Mode).
- *
- * NOTE ON CORE API GAP:
- * Core documented API endpoints do not include online payment gateway
- * order/verification routes. The local Flask backend includes two extension
- * routes (/customer/cafes/:cafeId/payments/razorpay/order and .../verify),
- * which require live Razorpay test credentials and Checkout.js to complete
- * without mocking. This service never fakes signatures or payment success.
- */
-
 let razorpayScriptPromise = null
 
 function loadRazorpayCheckoutScript() {
@@ -46,19 +35,145 @@ function loadRazorpayCheckoutScript() {
   return razorpayScriptPromise
 }
 
-export const paymentService = {
-  getGatewayInfo() {
+async function openRazorpayCheckout({
+  payment,
+  name,
+  description,
+  prefill,
+  onVerify,
+  onFailureRecord,
+  extractPaidPayload,
+}) {
+  const Razorpay = await loadRazorpayCheckoutScript()
+
+  return await new Promise((resolve) => {
+    let settled = false
+    let lastFailureReason = null
+
+    const finish = (result) => {
+      if (settled) return
+      settled = true
+      resolve(result)
+    }
+
+    try {
+      const rzp = new Razorpay({
+        key: payment.razorpay_key_id,
+        amount: payment.amount,
+        currency: payment.currency || 'INR',
+        name,
+        description,
+        order_id: payment.razorpay_order_id,
+        prefill,
+        theme: {
+          color: '#b85d19',
+        },
+        handler: async (response) => {
+          try {
+            const verifyData = await onVerify(response)
+            finish({
+              status: 'paid',
+              payment,
+              ...extractPaidPayload(verifyData),
+            })
+          } catch (verifyErr) {
+            const parsed = parseApiError(verifyErr, 'Payment signature verification failed')
+            finish({
+              status: 'failed',
+              reason: parsed.message,
+              payment,
+            })
+          }
+        },
+        modal: {
+          ondismiss: async () => {
+            if (settled) return
+            if (lastFailureReason) {
+              let updatedData = null
+              try {
+                updatedData = await onFailureRecord?.(lastFailureReason)
+              } catch {
+                // Non-fatal if recording failure fails
+              }
+              finish({
+                status: 'failed',
+                reason: lastFailureReason,
+                payment,
+                ...(updatedData ? extractPaidPayload(updatedData) : {}),
+              })
+              return
+            }
+            finish({
+              status: 'cancelled_by_user',
+              reason: 'Razorpay checkout popup was closed before completing payment.',
+              payment,
+            })
+          },
+        },
+      })
+
+      rzp.on('payment.failed', (failure) => {
+        lastFailureReason =
+          failure?.error?.description ||
+          failure?.error?.reason ||
+          'Razorpay payment failed.'
+      })
+
+      rzp.open()
+    } catch (openErr) {
+      finish({
+        status: 'failed',
+        reason: openErr?.message || 'Unable to initialize Razorpay checkout.',
+        payment,
+      })
+    }
+  })
+}
+
+function classifyGatewayError(err) {
+  const httpStatus = err?.response?.status
+  const parsed = parseApiError(err, 'Unable to reach Razorpay payment gateway.')
+  if (httpStatus === 503 || httpStatus === 404) {
     return {
-      provider: 'Razorpay (Test Mode)',
-      coreApiStatus: 'pending_backend',
-      description:
-        'Online payment gateway order creation & signature verification are outside the core documented API (marked pending backend unless live Razorpay test extension keys are configured).',
+      status: 'not_configured',
+      reason:
+        httpStatus === 404
+          ? 'Payment gateway endpoints are not available on this backend.'
+          : parsed.message || 'Razorpay credentials are not configured on the backend.',
+    }
+  }
+  return {
+    status: 'failed',
+    reason: parsed.message,
+  }
+}
+
+export const paymentService = {
+  async getGatewayStatus() {
+    try {
+      const { data } = await apiClient.get('/customer/payments/razorpay/status')
+      return (
+        data?.gateway || {
+          provider: 'razorpay',
+          configured: false,
+          mock_mode: false,
+          live_checkout_ready: false,
+          environment: 'unconfigured',
+        }
+      )
+    } catch {
+      return {
+        provider: 'razorpay',
+        configured: false,
+        mock_mode: false,
+        live_checkout_ready: false,
+        environment: 'unconfigured',
+      }
     }
   },
 
   /**
-   * Attempt to create a Razorpay gateway order and launch Razorpay Test Checkout.
-   * Never fakes payment verification if endpoints are missing, unconfigured, or in server mock mode.
+   * Create a Razorpay gateway order, launch Razorpay Checkout, and verify signature.
    */
   async initiateRazorpayPayment({ cafeId, order, cafe }) {
     try {
@@ -69,98 +184,123 @@ export const paymentService = {
       const payment = data?.payment
       if (!payment?.razorpay_order_id || !payment?.razorpay_key_id) {
         return {
-          status: 'pending_backend',
+          status: 'failed',
           reason: 'Incomplete gateway order response from backend.',
         }
       }
 
       if (payment.gateway_order?.mock_mode) {
         return {
-          status: 'pending_backend',
+          status: 'mock_mode',
           payment,
           reason:
-            'Backend Razorpay gateway is running in server mock mode without live Razorpay Checkout test keys. Signature verification cannot be completed from the browser without faking credentials; order remains pending payment at counter.',
+            'Backend Razorpay gateway is running in mock mode (RAZORPAY_MOCK_MODE=true). Set RAZORPAY_MOCK_MODE=false to launch live Razorpay Checkout.',
         }
       }
 
-      const Razorpay = await loadRazorpayCheckoutScript()
-      return await new Promise((resolve) => {
-        const rzp = new Razorpay({
-          key: payment.razorpay_key_id,
-          amount: payment.amount,
-          currency: payment.currency || cafe?.currency || 'INR',
-          name: cafe?.name || 'Cafe Order',
-          description: `Order #${order.order_id}${order.table_no ? ` • Table ${order.table_no}` : ''}`,
-          order_id: payment.razorpay_order_id,
-          prefill: {
-            name: order.customer_name || undefined,
-            contact: order.customer_phone || undefined,
-          },
-          theme: {
-            color: '#b85d19',
-          },
-          handler: async (response) => {
-            try {
-              const verifyRes = await apiClient.post(
-                `/customer/cafes/${cafeId}/payments/razorpay/verify`,
-                {
-                  order_id: order.order_id,
-                  razorpay_order_id: response.razorpay_order_id,
-                  razorpay_payment_id: response.razorpay_payment_id,
-                  razorpay_signature: response.razorpay_signature,
-                },
-              )
-              resolve({
-                status: 'paid',
-                order: verifyRes.data?.order,
-                payment,
-              })
-            } catch (verifyErr) {
-              const parsed = parseApiError(verifyErr, 'Payment signature verification failed')
-              resolve({
-                status: 'failed',
-                reason: parsed.message,
-                payment,
-              })
-            }
-          },
-          modal: {
-            ondismiss: () => {
-              resolve({
-                status: 'cancelled_by_user',
-                reason: 'Razorpay checkout popup was closed before completing payment.',
-                payment,
-              })
+      return await openRazorpayCheckout({
+        payment,
+        name: cafe?.name || 'Cafe Order',
+        description: `Order #${order.order_id}${order.table_no ? ` • Table ${order.table_no}` : ''}`,
+        prefill: {
+          name: order.customer_name || undefined,
+          contact: order.customer_phone || undefined,
+        },
+        onVerify: async (response) => {
+          const verifyRes = await apiClient.post(
+            `/customer/cafes/${cafeId}/payments/razorpay/verify`,
+            {
+              order_id: order.order_id,
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature,
             },
-          },
-        })
-
-        rzp.on('payment.failed', (failure) => {
-          resolve({
-            status: 'failed',
-            reason: failure?.error?.description || 'Razorpay test payment failed.',
-            payment,
-          })
-        })
-
-        rzp.open()
+          )
+          return verifyRes.data
+        },
+        onFailureRecord: async (reason) => {
+          const failRes = await apiClient.post(
+            `/customer/cafes/${cafeId}/payments/razorpay/failed`,
+            {
+              order_id: order.order_id,
+              razorpay_order_id: payment.razorpay_order_id,
+              reason,
+            },
+          )
+          return failRes.data
+        },
+        extractPaidPayload: (dataPayload) => ({
+          order: dataPayload?.order,
+        }),
       })
     } catch (err) {
-      const status = err?.response?.status
-      const parsed = parseApiError(err)
-      if (status === 404 || status === 501 || status === 503 || status === 502) {
+      return classifyGatewayError(err)
+    }
+  },
+
+  /**
+   * Single Razorpay checkout for a combined multi-stall Food Court order.
+   */
+  async initiateFoodCourtRazorpayPayment({ foodCourtId, fcOrder, foodCourt }) {
+    try {
+      const { data } = await apiClient.post(
+        `/foodcourt/${foodCourtId}/payments/razorpay/order`,
+        { fc_order_id: fcOrder.fc_order_id },
+      )
+      const payment = data?.payment
+      if (!payment?.razorpay_order_id || !payment?.razorpay_key_id) {
         return {
-          status: 'pending_backend',
-          reason:
-            status === 404
-              ? 'Payment gateway endpoints are not available on this backend (pending backend).'
-              : parsed.message || 'Payment gateway is pending backend Razorpay credentials.',
+          status: 'failed',
+          reason: 'Incomplete gateway order response from backend.',
         }
       }
-      return {
-        status: 'pending_backend',
-        reason: parsed.message,
+
+      if (payment.gateway_order?.mock_mode) {
+        return {
+          status: 'mock_mode',
+          payment,
+          reason:
+            'Backend Razorpay gateway is running in mock mode (RAZORPAY_MOCK_MODE=true). Set RAZORPAY_MOCK_MODE=false to launch live Razorpay Checkout.',
+        }
       }
+
+      return await openRazorpayCheckout({
+        payment,
+        name: foodCourt?.name || 'Food Court Order',
+        description: `Order #FC-${fcOrder.fc_order_id}${fcOrder.table_no ? ` • Table ${fcOrder.table_no}` : ''}`,
+        prefill: {
+          name: fcOrder.customer_name || undefined,
+          contact: fcOrder.customer_phone || undefined,
+        },
+        onVerify: async (response) => {
+          const verifyRes = await apiClient.post(
+            `/foodcourt/${foodCourtId}/payments/razorpay/verify`,
+            {
+              fc_order_id: fcOrder.fc_order_id,
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature,
+            },
+          )
+          return verifyRes.data
+        },
+        onFailureRecord: async (reason) => {
+          const failRes = await apiClient.post(
+            `/foodcourt/${foodCourtId}/payments/razorpay/failed`,
+            {
+              fc_order_id: fcOrder.fc_order_id,
+              razorpay_order_id: payment.razorpay_order_id,
+              reason,
+            },
+          )
+          return failRes.data
+        },
+        extractPaidPayload: (dataPayload) => ({
+          foodCourtOrder: dataPayload?.food_court_order,
+        }),
+      })
+    } catch (err) {
+      return classifyGatewayError(err)
     }
   },
 }

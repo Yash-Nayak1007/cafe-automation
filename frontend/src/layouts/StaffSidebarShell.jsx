@@ -1,17 +1,71 @@
-import { useState } from 'react'
-import { Coffee, KeyRound, LogOut, Menu, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { AlertTriangle, Coffee, Info, KeyRound, LogOut, Menu, X } from 'lucide-react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { authApi, ownerApi } from '../api'
 import { Badge, Button, ThemeToggle } from '../components'
+import { ImpersonationBanner } from '../components/ImpersonationBanner'
 import { useAuthStore } from '../store/authStore'
+import { getLoginRouteForPortal } from '../utils/roleRouting'
 
 export function StaffSidebarShell({ title, navItems }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [announcements, setAnnouncements] = useState([])
+  const [dismissedIds, setDismissedIds] = useState([])
+  const [subWarning, setSubWarning] = useState(null)
   const navigate = useNavigate()
-  const { user, cafe, logout } = useAuthStore()
+  const { activePortal, token, user, cafe, foodCourt, isImpersonating, exitImpersonation, logout } =
+    useAuthStore()
+
+  useEffect(() => {
+    if (!token) return undefined
+    let active = true
+    Promise.resolve().then(async () => {
+      try {
+        const res = await authApi.getAnnouncements()
+        if (active) setAnnouncements(res.announcements || [])
+      } catch {
+        // Ignore announcement fetch failures
+      }
+      if (user?.role === 'owner' || user?.role === 'manager') {
+        try {
+          const subRes = await ownerApi.getSubscription()
+          if (active) setSubWarning(subRes || null)
+        } catch {
+          // Ignore subscription fetch errors
+        }
+      } else if (active) {
+        setSubWarning(null)
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [token, user?.role, user?.cafe_id])
+
+  const visibleAnnouncements = announcements.filter((a) => {
+    if (dismissedIds.includes(a.announcement_id)) return false
+    if (a.target_audience === 'all' || a.target_audience === 'staff') return true
+    if (a.target_audience === 'cafes') return Boolean(user?.cafe_id)
+    if (a.target_audience === 'food_courts') {
+      return Boolean(user?.food_court_id) || user?.role === 'food_court_manager'
+    }
+    return true
+  })
+
+  const workspaceName =
+    foodCourt?.name ||
+    cafe?.name ||
+    (user?.role === 'admin' ? 'Platform Admin' : 'Cafe Portal')
 
   const handleLogout = () => {
-    logout()
-    navigate('/login', { replace: true })
+    if (isImpersonating) {
+      const hasSuperAdmin = exitImpersonation()
+      navigate(hasSuperAdmin ? '/superadmin/cafes' : '/superadmin/login', { replace: true })
+      return
+    }
+    const loginRoute = getLoginRouteForPortal(activePortal)
+    logout(activePortal)
+    navigate(loginRoute, { replace: true })
   }
 
   const navContent = (
@@ -28,7 +82,7 @@ export function StaffSidebarShell({ title, navItems }) {
             </div>
             <div className="min-w-0">
               <p className="font-bold text-sm text-[#27160c] dark:text-[#f6efe4] truncate">
-                {cafe?.name || 'Cafe Portal'}
+                {workspaceName}
               </p>
               <p className="text-xs text-[#845a3a] dark:text-[#bc9e82] truncate">{title}</p>
             </div>
@@ -107,14 +161,14 @@ export function StaffSidebarShell({ title, navItems }) {
   return (
     <div className="min-h-screen flex bg-[#fcf9f4] dark:bg-[#16100c] text-[#27160c] dark:text-[#f6efe4]">
       {/* Desktop sidebar */}
-      <aside className="hidden lg:block w-68 shrink-0 border-r border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] sticky top-0 h-screen overflow-y-auto">
+      <aside className="no-print hidden lg:block w-68 shrink-0 border-r border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] sticky top-0 h-screen overflow-y-auto">
         {navContent}
       </aside>
 
       {/* Mobile sidebar overlay */}
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-50 flex lg:hidden bg-black/55 backdrop-blur-[1px]"
+          className="no-print fixed inset-0 z-50 flex lg:hidden bg-black/55 backdrop-blur-[1px]"
           onClick={(e) => {
             if (e.target === e.currentTarget) setSidebarOpen(false)
           }}
@@ -126,7 +180,7 @@ export function StaffSidebarShell({ title, navItems }) {
       )}
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-[#e5d5c1] dark:border-[#433227] bg-white/90 dark:bg-[#221913]/90 backdrop-blur-md px-4 sm:px-6 py-3">
+        <header className="no-print sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-[#e5d5c1] dark:border-[#433227] bg-white/90 dark:bg-[#221913]/90 backdrop-blur-md px-4 sm:px-6 py-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -137,9 +191,13 @@ export function StaffSidebarShell({ title, navItems }) {
               <Menu className="h-5 w-5" />
             </button>
             <div className="min-w-0">
-              <p className="text-sm font-bold truncate">{cafe?.name || title}</p>
+              <p className="text-sm font-bold truncate">{workspaceName}</p>
               <p className="text-xs text-[#845a3a] dark:text-[#bc9e82] truncate">
-                {cafe?.currency || 'INR'} • Tax {cafe?.tax_percent ?? 0}%
+                {cafe
+                  ? `${cafe.currency || 'INR'} • Tax ${cafe.tax_percent ?? 0}%`
+                  : user?.platform_role
+                    ? `Role: ${user.platform_role}`
+                    : title}
               </p>
             </div>
           </div>
@@ -147,19 +205,89 @@ export function StaffSidebarShell({ title, navItems }) {
           <div className="flex items-center gap-2">
             {cafe?.cafe_id && (
               <Link
-                to={`/c/${cafe.cafe_id}/menu`}
+                to={cafe.outlet_type === 'stall' ? `/s/${cafe.cafe_id}` : `/c/${cafe.cafe_id}/menu`}
                 target="_blank"
                 rel="noreferrer"
                 className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-[#dbc2a3] dark:border-[#433227] px-3 py-2 text-xs font-semibold text-[#553520] dark:text-[#ebdcca] hover:bg-[#f6efe4] dark:hover:bg-[#2d2119] min-h-[40px]"
               >
-                Public QR Menu
+                {cafe.outlet_type === 'stall' ? 'Public Stall QR' : 'Public QR Menu'}
               </Link>
+            )}
+            {!cafe?.cafe_id && foodCourt?.food_court_id && (
+              <>
+                <Link
+                  to={`/fc/${foodCourt.food_court_id}/display`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-[#dbc2a3] dark:border-[#433227] px-3 py-2 text-xs font-semibold text-[#15803d] dark:text-[#86efac] hover:bg-[#f6efe4] dark:hover:bg-[#2d2119] min-h-[40px]"
+                >
+                  Now Ready TV
+                </Link>
+                <Link
+                  to={`/fc/${foodCourt.food_court_id}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-[#dbc2a3] dark:border-[#433227] px-3 py-2 text-xs font-semibold text-[#553520] dark:text-[#ebdcca] hover:bg-[#f6efe4] dark:hover:bg-[#2d2119] min-h-[40px]"
+                >
+                  Public Food Court QR
+                </Link>
+              </>
             )}
             <ThemeToggle />
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">
+        <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-4">
+          <ImpersonationBanner />
+
+          {subWarning?.is_read_only && (
+            <div className="no-print flex items-start gap-2.5 rounded-2xl border border-[#fca5a5] bg-[#fee2e2] dark:bg-[#3c1518] dark:border-[#7f1d1d] px-4 py-3 text-sm text-[#991b1b] dark:text-[#fca5a5]">
+              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+              <p>
+                <strong>Subscription Read-Only Mode:</strong> Your cafe subscription is{' '}
+                <strong>{subWarning.subscription?.status || 'expired'}</strong>. Existing QR menu
+                ordering remains active, while menu/staff/discount edits are paused until renewal.
+              </p>
+            </div>
+          )}
+
+          {visibleAnnouncements.map((ann) => {
+            const isCritical = ann.severity === 'critical'
+            const isWarning = ann.severity === 'warning'
+            return (
+              <div
+                key={ann.announcement_id}
+                className={`no-print flex items-start justify-between gap-3 rounded-2xl border px-4 py-3 text-sm ${
+                  isCritical
+                    ? 'border-[#fca5a5] bg-[#fee2e2] text-[#991b1b] dark:bg-[#3c1518] dark:border-[#7f1d1d] dark:text-[#fca5a5]'
+                    : isWarning
+                      ? 'border-[#fcd34d] bg-[#fef3c7] text-[#92400e] dark:bg-[#3a280c] dark:border-[#78350f] dark:text-[#fcd34d]'
+                      : 'border-[#93c5fd] bg-[#dbeafe] text-[#1e40af] dark:bg-[#162742] dark:border-[#1e3a8a] dark:text-[#93c5fd]'
+                }`}
+              >
+                <div className="flex items-start gap-2.5">
+                  {isCritical || isWarning ? (
+                    <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                  ) : (
+                    <Info className="h-4 w-4 shrink-0 mt-0.5" />
+                  )}
+                  <div>
+                    <p className="font-bold">{ann.title}</p>
+                    <p className="text-xs opacity-90">{ann.message}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Dismiss announcement"
+                  onClick={() => setDismissedIds((prev) => [...prev, ann.announcement_id])}
+                  className="rounded-lg p-1 hover:bg-black/10 cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            )
+          })}
+
           <Outlet />
         </main>
       </div>

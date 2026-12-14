@@ -8,8 +8,8 @@ export const customerApi = {
   },
 
   /** GET /customer/cafes/:cafeId */
-  async getCafe(cafeId) {
-    const { data } = await apiClient.get(`/customer/cafes/${cafeId}`)
+  async getCafe(cafeId, params = {}) {
+    const { data } = await apiClient.get(`/customer/cafes/${cafeId}`, { params })
     return data
   },
 
@@ -58,6 +58,18 @@ export const customerApi = {
   /** POST /customer/cafes/:cafeId/orders/:orderId/cancel */
   async cancelOrder(cafeId, orderId) {
     const { data } = await apiClient.post(`/customer/cafes/${cafeId}/orders/${orderId}/cancel`)
+    return data
+  },
+
+  /** GET /customer/push/vapid-public-key */
+  async getVapidPublicKey() {
+    const { data } = await apiClient.get('/customer/push/vapid-public-key')
+    return data
+  },
+
+  /** POST /customer/orders/:orderId/push-subscribe */
+  async subscribePush(orderId, payload) {
+    const { data } = await apiClient.post(`/customer/orders/${orderId}/push-subscribe`, payload)
     return data
   },
 }

@@ -9,10 +9,13 @@ import { Button, ErrorState, Skeleton } from '../../components'
 import { BillReceipt } from '../../components/orders/BillReceipt'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { parseApiError } from '../../utils/apiErrors'
+import { useOutletRouteContext } from '../../utils/customerPaths'
 
 export function BillPage() {
-  const { cafeId, orderId } = useParams()
+  const { orderId } = useParams()
+  const { cafeId, basePath } = useOutletRouteContext()
   const { cafe } = useOutletContext() || {}
+  const outletBase = basePath || `/c/${cafeId}`
   useDocumentTitle(`Bill — Order #${orderId}`)
 
   const receiptRef = useRef(null)
@@ -77,7 +80,7 @@ export function BillPage() {
     <div className="space-y-5">
       <div className="no-print flex flex-wrap items-center justify-between gap-3">
         <Link
-          to={`/c/${cafeId}/orders/${orderId}`}
+          to={`${outletBase}/orders/${orderId}`}
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#6d472c] hover:text-[#9c4a11] dark:text-[#d6c2b0]"
         >
           <ArrowLeft className="h-4 w-4" />

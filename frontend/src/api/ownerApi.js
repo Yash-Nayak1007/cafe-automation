@@ -89,4 +89,10 @@ export const ownerApi = {
     const { data } = await apiClient.delete(`/owner/discounts/${discountId}`)
     return data
   },
+
+  /** GET /owner/subscription */
+  async getSubscription() {
+    const { data } = await apiClient.get('/owner/subscription')
+    return data
+  },
 }

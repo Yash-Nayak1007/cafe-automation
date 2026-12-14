@@ -5,10 +5,13 @@ import { customerApi } from '../../api'
 import { Badge, Button, Drawer, EmptyState, Input, Skeleton } from '../index'
 import { useCartStore } from '../../store/cartStore'
 import { parseApiError } from '../../utils/apiErrors'
+import { useOutletRouteContext } from '../../utils/customerPaths'
 import { formatCurrency } from '../../utils/formatters'
 
 export function CartDrawer({ open, onClose, cafeId, currency = 'INR' }) {
   const navigate = useNavigate()
+  const { basePath } = useOutletRouteContext()
+  const checkoutPath = basePath ? `${basePath}/checkout` : `/c/${cafeId}/checkout`
   const { items, discountCode, updateQuantity, removeItem, setDiscountCode, clearCart } =
     useCartStore()
 
@@ -121,7 +124,7 @@ export function CartDrawer({ open, onClose, cafeId, currency = 'INR' }) {
                 disabled={quoteLoading || Boolean(quoteError) || !quote}
                 onClick={() => {
                   onClose()
-                  navigate(`/c/${cafeId}/checkout`)
+                  navigate(checkoutPath)
                 }}
                 rightIcon={<ArrowRight className="h-4 w-4" />}
               >

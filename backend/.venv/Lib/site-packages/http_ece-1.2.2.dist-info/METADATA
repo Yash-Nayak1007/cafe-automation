@@ -1,0 +1,55 @@
+Metadata-Version: 2.4
+Name: http_ece
+Version: 1.2.2
+Summary: Encrypted Content Encoding for HTTP
+Author-email: Martin Thomson <martin.thomson@gmail.com>
+License-Expression: MIT
+Project-URL: Repository, https://github.com/web-push-libs/encrypted-content-encoding
+Keywords: crypto http
+Classifier: Development Status :: 4 - Beta
+Classifier: Programming Language :: Python :: 3.10
+Classifier: Programming Language :: Python :: 3.11
+Classifier: Programming Language :: Python :: 3.12
+Classifier: Programming Language :: Python :: 3.13
+Classifier: Programming Language :: Python :: 3.14
+Requires-Python: >=3.10
+Description-Content-Type: text/x-rst
+License-File: LICENSE
+Requires-Dist: cryptography>=46.0.1
+Provides-Extra: dev
+Requires-Dist: black>=26.3.1; extra == "dev"
+Requires-Dist: pytest; extra == "dev"
+Requires-Dist: pytest-cov; extra == "dev"
+Requires-Dist: ruff==0.14.10; extra == "dev"
+Requires-Dist: tox; extra == "dev"
+Requires-Dist: tox-gh; extra == "dev"
+Dynamic: license-file
+
+encrypted-content-encoding
+==========================
+
+A simple implementation of the `HTTP encrypted
+content-encoding <https://tools.ietf.org/html/rfc8188>`_
+
+Use
+---
+
+.. code-block:: python
+
+    import http_ece
+    import os, base64
+
+    key = os.urandom(16)
+    salt = os.urandom(16)
+    data = os.urandom(100)
+
+    encrypted = http_ece.encrypt(data, salt=salt, key=key)
+    decrypted = http_ece.decrypt(encrypted, salt=salt, key=key)
+    assert data == decrypted
+
+This also supports the static-ephemeral ECDH mode.
+
+TODO
+----
+
+Provide a streaming API

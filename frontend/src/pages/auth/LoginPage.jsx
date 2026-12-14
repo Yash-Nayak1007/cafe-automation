@@ -5,15 +5,60 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { authApi } from '../../api'
 import { Button, Input, ThemeToggle } from '../../components'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
-import { useAuthStore } from '../../store/authStore'
+import { readPortalSession, useAuthStore } from '../../store/authStore'
 import { parseApiError } from '../../utils/apiErrors'
-import { getHomeRouteForRole } from '../../utils/roleRouting'
+import {
+  getHomeRouteForRole,
+  getPortalConfig,
+  getPortalForRole,
+  isUserAllowedForPortal,
+} from '../../utils/roleRouting'
 
-export function LoginPage() {
-  useDocumentTitle('Staff & Owner Login')
+const PORTAL_COPY = {
+  superadmin: {
+    badge: 'Platform Console',
+    heading: 'Super Admin Sign In',
+    subtitle: 'Platform administrators, billing admins, and support staff only.',
+  },
+  owner: {
+    badge: 'Owner Portal',
+    heading: 'Cafe Owner Sign In',
+    subtitle: 'Manage cafe analytics, menus, discounts, QR tables, and staff.',
+  },
+  manager: {
+    badge: 'Manager Portal',
+    heading: 'Cafe Manager Sign In',
+    subtitle: 'Manage live orders, shifts, menu availability, and roster.',
+  },
+  stall: {
+    badge: 'Food Court Stall',
+    heading: 'Stall Console Sign In',
+    subtitle: 'Sign in with your stall owner or stall staff account.',
+  },
+  fc_manager: {
+    badge: 'Food Court Console',
+    heading: 'Food Court Manager Sign In',
+    subtitle: 'Manage food court stalls, tables, QR sheets, and reports.',
+  },
+  kitchen: {
+    badge: 'Kitchen Display',
+    heading: 'Kitchen Staff Sign In',
+    subtitle: 'Sign in to view the live kitchen prep queue.',
+  },
+}
+
+export function LoginPage({ portal = null }) {
+  const portalCfg = getPortalConfig(portal)
+  const copy = PORTAL_COPY[portal] || {
+    badge: 'Team Portal Access',
+    heading: 'Sign in to your cafe',
+    subtitle: 'Owners, managers, stall teams, and platform staff sign in here.',
+  }
+
+  useDocumentTitle(copy.heading)
   const navigate = useNavigate()
   const location = useLocation()
-  const { token, user, setSession } = useAuthStore()
+  const { isHydrating, loginToPortal } = useAuthStore()
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -21,8 +66,13 @@ export function LoginPage() {
   const [formError, setFormError] = useState('')
   const [fieldErrors, setFieldErrors] = useState({})
 
-  if (token && user?.role) {
-    return <Navigate to={getHomeRouteForRole(user.role)} replace />
+  // Only redirect away from a portal-specific login page when THIS exact portal
+  // already has a verified matching session. Never redirect based on another portal.
+  if (portal && !isHydrating) {
+    const existing = readPortalSession(portal)
+    if (existing.token && isUserAllowedForPortal(portal, existing.user, existing.cafe)) {
+      return <Navigate to={portalCfg.homeRoute} replace />
+    }
   }
 
   const handleSubmit = async (e) => {
@@ -39,22 +89,29 @@ export function LoginPage() {
     setSubmitting(true)
 
     try {
-      const data = await authApi.login({
-        email: email.trim(),
-        password,
-      })
-      setSession({
+      const payload = { email: email.trim(), password }
+      const data = portal
+        ? await authApi.loginForPortal(portal, payload)
+        : await authApi.login(payload)
+
+      const targetPortal = portal || getPortalForRole(data.user?.role, data.cafe ?? null)
+      loginToPortal(targetPortal, {
         token: data.access_token,
         user: data.user,
-        cafe: data.cafe,
+        cafe: data.cafe ?? null,
+        foodCourt: data.food_court ?? null,
       })
+
       toast.success(`Welcome back, ${data.user?.name || 'User'}!`)
 
-      const roleHome = getHomeRouteForRole(data.user?.role)
+      const roleHome = portal
+        ? getPortalConfig(portal)?.homeRoute || getHomeRouteForRole(data.user?.role, data.cafe)
+        : getHomeRouteForRole(data.user?.role, data.cafe)
+
       const requested = location.state?.from?.pathname
       const safeRedirect =
-        requested && requested !== '/login' && requested !== '/register'
-          ? roleHome
+        portal && requested && requested.startsWith(portalCfg?.homeRoute || roleHome)
+          ? requested
           : roleHome
       navigate(safeRedirect, { replace: true })
     } catch (err) {
@@ -91,12 +148,10 @@ export function LoginPage() {
           <div className="mb-6">
             <div className="inline-flex items-center gap-2 rounded-full bg-[#f6efe4] dark:bg-[#2d2119] px-3 py-1 text-xs font-semibold text-[#9c4a11] dark:text-[#fdba74]">
               <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-              Team Portal Access
+              {copy.badge}
             </div>
-            <h1 className="mt-3 text-2xl font-bold tracking-tight">Sign in to your cafe</h1>
-            <p className="mt-1 text-sm text-[#6d472c] dark:text-[#d6c2b0]">
-              Owners, managers, and kitchen staff sign in here.
-            </p>
+            <h1 className="mt-3 text-2xl font-bold tracking-tight">{copy.heading}</h1>
+            <p className="mt-1 text-sm text-[#6d472c] dark:text-[#d6c2b0]">{copy.subtitle}</p>
           </div>
 
           {formError && (
@@ -144,7 +199,18 @@ export function LoginPage() {
             </Button>
           </form>
 
-          <div className="mt-6 pt-5 border-t border-[#e5d5c1] dark:border-[#433227] text-center">
+          <div className="mt-6 pt-5 border-t border-[#e5d5c1] dark:border-[#433227] space-y-2 text-center">
+            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-[#845a3a] dark:text-[#bc9e82]">
+              <Link to="/owner/login" className="hover:underline">Owner</Link>
+              <span>•</span>
+              <Link to="/stall/login" className="hover:underline">Stall</Link>
+              <span>•</span>
+              <Link to="/manager/login" className="hover:underline">Manager</Link>
+              <span>•</span>
+              <Link to="/foodcourt/manage/login" className="hover:underline">Food Court</Link>
+              <span>•</span>
+              <Link to="/superadmin/login" className="hover:underline">Super Admin</Link>
+            </div>
             <p className="text-sm text-[#6d472c] dark:text-[#d6c2b0]">
               Opening a new cafe?{' '}
               <Link

@@ -1,17 +1,23 @@
-from flask import Blueprint, request
+from flask import Blueprint, current_app, request
 from sqlalchemy import or_
 from sqlalchemy.orm import joinedload
 
 from app.models.addon import AddonGroup
 from app.models.cafe import Cafe
+from app.models.cafe_table import CafeTable
 from app.models.category import Category
 from app.models.menu_item import MenuItem
 from app.models.order import Order, OrderItem
 from app.schemas.order_schema import CustomerOrderCreateSchema, OrderQuoteSchema
-from app.schemas.payment_schema import PaymentCreateOrderSchema, PaymentVerifySchema
+from app.schemas.payment_schema import (
+    PaymentCreateOrderSchema,
+    PaymentFailedSchema,
+    PaymentVerifySchema,
+)
+from app.services.notification_service import subscribe_order_push
 from app.services.order_service import cancel_order, get_cafe_order, place_order
 from app.services.payment_service import PaymentService
-from app.services.pricing_service import calculate_order_quote
+from app.services.pricing_service import calculate_order_quote, ensure_cafe_orderable
 from app.utils.error_handlers import BadRequestError, NotFoundError
 from app.utils.helpers import (
     get_json_body,
@@ -26,33 +32,63 @@ order_quote_schema = OrderQuoteSchema()
 customer_order_create_schema = CustomerOrderCreateSchema()
 payment_create_order_schema = PaymentCreateOrderSchema()
 payment_verify_schema = PaymentVerifySchema()
+payment_failed_schema = PaymentFailedSchema()
 
 
 def _get_active_cafe(cafe_id: int) -> Cafe:
-    cafe = Cafe.query.filter_by(cafe_id=cafe_id, is_active=True).first()
-    if cafe is None:
-        raise NotFoundError("Cafe not found")
-    return cafe
+    cafe = Cafe.query.filter_by(cafe_id=cafe_id).first()
+    return ensure_cafe_orderable(cafe)
 
 
 def _public_cafe_dict(cafe: Cafe) -> dict:
-    return {
+    payload = {
         "cafe_id": cafe.cafe_id,
+        "food_court_id": cafe.food_court_id,
+        "outlet_type": cafe.outlet_type or ("stall" if cafe.food_court_id else "cafe"),
+        "token_prefix": cafe.token_prefix or "A",
         "name": cafe.name,
         "slug": cafe.slug,
         "phone": cafe.phone,
         "address": cafe.address,
+        "cuisine": cafe.cuisine,
+        "logo_url": cafe.logo_url,
+        "is_open": cafe.is_open,
+        "status": cafe.status,
         "currency": cafe.currency,
         "tax_percent": float(cafe.tax_percent) if cafe.tax_percent is not None else 0.0,
+        "online_incentive_type": cafe.online_incentive_type or "none",
+        "online_incentive_value": float(cafe.online_incentive_value)
+        if cafe.online_incentive_value is not None
+        else 0.0,
+        "online_incentive_cap": float(cafe.online_incentive_cap)
+        if cafe.online_incentive_cap is not None
+        else None,
+        "prioritise_paid_orders": bool(
+            True if cafe.prioritise_paid_orders is None else cafe.prioritise_paid_orders
+        ),
     }
+    if cafe.food_court is not None:
+        payload["food_court"] = {
+            "food_court_id": cafe.food_court.food_court_id,
+            "name": cafe.food_court.name,
+            "slug": cafe.food_court.slug,
+        }
+    return payload
 
 
 @customer_bp.get("/cafes")
 def list_cafes():
     limit, offset = parse_pagination(default_limit=20, max_limit=100)
     search = request.args.get("search")
+    outlet_type = (request.args.get("outlet_type") or "cafe").strip().lower()
 
-    query = Cafe.query.filter_by(is_active=True)
+    query = Cafe.query.filter(
+        Cafe.is_active.is_(True),
+        Cafe.status.in_(("active", "suspended")),
+        Cafe.block_customer_orders.is_(False),
+    )
+    if outlet_type in ("cafe", "stall"):
+        query = query.filter(Cafe.outlet_type == outlet_type)
     if search:
         pattern = f"%{search.strip()}%"
         query = query.filter(
@@ -72,7 +108,16 @@ def list_cafes():
 @customer_bp.get("/cafes/<int:cafe_id>")
 def get_cafe_details(cafe_id: int):
     cafe = _get_active_cafe(cafe_id)
-    return {"cafe": _public_cafe_dict(cafe)}, 200
+    payload = _public_cafe_dict(cafe)
+    table_no = (request.args.get("table") or request.args.get("table_no") or "").strip()
+    if table_no:
+        table_row = CafeTable.query.filter_by(cafe_id=cafe.cafe_id, table_no=table_no).first()
+        if table_row is not None and not table_row.is_active:
+            payload["table_valid"] = False
+            payload["table_message"] = f"Table {table_no} is currently disabled."
+        else:
+            payload["table_valid"] = True
+    return {"cafe": payload}, 200
 
 
 @customer_bp.get("/cafes/<int:cafe_id>/menu")
@@ -166,6 +211,7 @@ def quote_order(cafe_id: int):
         cafe=cafe,
         items_payload=payload["items"],
         discount_code=payload.get("discount_code"),
+        payment_mode=payload.get("payment_mode"),
     )
     return {"quote": quote.to_dict()}, 200
 
@@ -177,7 +223,7 @@ def create_cafe_order(cafe_id: int):
     if payload.get("cafe_id") is not None and payload["cafe_id"] != cafe_id:
         raise BadRequestError("Payload cafe_id does not match URL cafe_id")
     order = place_order(cafe, payload)
-    return {"order": order.to_dict(include_items=True)}, 201
+    return {"order": order.to_dict(include_items=True, include_pickup_code=True)}, 201
 
 
 @customer_bp.post("/orders")
@@ -188,7 +234,7 @@ def create_order_with_body_cafe():
         raise BadRequestError("cafe_id is required in request body")
     cafe = _get_active_cafe(cafe_id)
     order = place_order(cafe, payload)
-    return {"order": order.to_dict(include_items=True)}, 201
+    return {"order": order.to_dict(include_items=True, include_pickup_code=True)}, 201
 
 
 @customer_bp.get("/cafes/<int:cafe_id>/orders")
@@ -218,7 +264,7 @@ def lookup_customer_orders(cafe_id: int):
         .all()
     )
     return {
-        "orders": [o.to_dict(include_items=True) for o in orders],
+        "orders": [o.to_dict(include_items=True, include_pickup_code=True) for o in orders],
         "total": total,
         "limit": limit,
         "offset": offset,
@@ -229,7 +275,7 @@ def lookup_customer_orders(cafe_id: int):
 def get_customer_order(cafe_id: int, order_id: int):
     _get_active_cafe(cafe_id)
     order = get_cafe_order(cafe_id, order_id)
-    return {"order": order.to_dict(include_items=True)}, 200
+    return {"order": order.to_dict(include_items=True, include_pickup_code=True)}, 200
 
 
 @customer_bp.post("/cafes/<int:cafe_id>/orders/<int:order_id>/cancel")
@@ -237,15 +283,21 @@ def cancel_customer_order(cafe_id: int, order_id: int):
     _get_active_cafe(cafe_id)
     order = get_cafe_order(cafe_id, order_id)
     order = cancel_order(order, customer_only=True)
-    return {"order": order.to_dict(include_items=True)}, 200
+    return {"order": order.to_dict(include_items=True, include_pickup_code=True)}, 200
 
 
 # ---------------------------------------------------------------------------
-# PAYMENT GATEWAY ENDPOINTS (ADDITION TO DOCUMENTED API - Razorpay Test Mode)
+# PAYMENT GATEWAY ENDPOINTS (Razorpay Standard Checkout)
 # ---------------------------------------------------------------------------
+@customer_bp.get("/payments/razorpay/status")
+def get_razorpay_gateway_status():
+    """Public check returning whether Razorpay Checkout is configured and ready."""
+    return {"gateway": PaymentService.get_gateway_status()}, 200
+
+
 @customer_bp.post("/cafes/<int:cafe_id>/payments/razorpay/order")
 def create_razorpay_order(cafe_id: int):
-    """Addition to documented API: create a Razorpay test-mode gateway order."""
+    """Create a Razorpay gateway order for an existing cafe order."""
     cafe = _get_active_cafe(cafe_id)
     payload = payment_create_order_schema.load(get_json_body())
     order = get_cafe_order(cafe.cafe_id, payload["order_id"])
@@ -255,7 +307,7 @@ def create_razorpay_order(cafe_id: int):
 
 @customer_bp.post("/cafes/<int:cafe_id>/payments/razorpay/verify")
 def verify_razorpay_payment(cafe_id: int):
-    """Addition to documented API: verify Razorpay payment signature and mark order paid."""
+    """Verify Razorpay payment signature and mark order paid."""
     cafe = _get_active_cafe(cafe_id)
     payload = payment_verify_schema.load(get_json_body())
     order = get_cafe_order(cafe.cafe_id, payload["order_id"])
@@ -265,4 +317,53 @@ def verify_razorpay_payment(cafe_id: int):
         razorpay_payment_id=payload["razorpay_payment_id"],
         razorpay_signature=payload["razorpay_signature"],
     )
-    return {"order": updated_order.to_dict(include_items=True)}, 200
+    return {"order": updated_order.to_dict(include_items=True, include_pickup_code=True)}, 200
+
+
+@customer_bp.post("/cafes/<int:cafe_id>/payments/razorpay/failed")
+def record_razorpay_payment_failure(cafe_id: int):
+    """Mark a pending cafe order payment as failed after Razorpay checkout failure."""
+    cafe = _get_active_cafe(cafe_id)
+    payload = payment_failed_schema.load(get_json_body())
+    order = get_cafe_order(cafe.cafe_id, payload["order_id"])
+    updated_order = PaymentService.mark_payment_failed(
+        order, razorpay_order_id=payload.get("razorpay_order_id")
+    )
+    return {"order": updated_order.to_dict(include_items=True, include_pickup_code=True)}, 200
+
+
+@customer_bp.get("/push/vapid-public-key")
+def get_vapid_public_key():
+    """Return configured VAPID public key for browser Web Push subscription."""
+    pub = (current_app.config.get("VAPID_PUBLIC_KEY") or "").strip()
+    priv = (current_app.config.get("VAPID_PRIVATE_KEY") or "").strip()
+    return {
+        "configured": bool(pub and priv),
+        "public_key": pub if (pub and priv) else None,
+    }, 200
+
+
+@customer_bp.post("/orders/<int:order_id>/push-subscribe")
+def subscribe_customer_order_push(order_id: int):
+    """Store a browser Web Push or mobile push subscription for order ready alerts."""
+    body = get_json_body()
+    keys = body.get("keys") if isinstance(body.get("keys"), dict) else {}
+    sub = subscribe_order_push(
+        order_id=order_id,
+        endpoint=body.get("endpoint"),
+        p256dh=body.get("p256dh") or keys.get("p256dh"),
+        auth=body.get("auth") or keys.get("auth"),
+        platform=body.get("platform") or "web",
+        fcm_token=body.get("fcm_token"),
+    )
+    return {"subscribed": True, "subscription": sub.to_dict()}, 201
+
+
+@customer_bp.post("/payments/razorpay/webhook")
+def razorpay_webhook():
+    """Handle signed Razorpay webhook events (payment.captured, order.paid, payment.failed)."""
+    result = PaymentService.handle_webhook(
+        request.get_data(),
+        request.headers.get("X-Razorpay-Signature"),
+    )
+    return {"status": "ok", **result}, 200

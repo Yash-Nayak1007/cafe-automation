@@ -1,4 +1,5 @@
 import { apiClient } from './client'
+import { getLoginEndpointForPortal } from '../utils/roleRouting'
 
 export const authApi = {
   /** GET /health */
@@ -19,9 +20,19 @@ export const authApi = {
     return data
   },
 
-  /** GET /auth/me */
-  async getMe() {
-    const { data } = await apiClient.get('/auth/me')
+  /** Portal-scoped login (/superadmin/login, /owner/login, /manager/login, /stall/login, /foodcourt/manage/login) */
+  async loginForPortal(portal, payload) {
+    const endpoint = portal ? getLoginEndpointForPortal(portal) : '/auth/login'
+    const { data } = await apiClient.post(endpoint, payload)
+    return data
+  },
+
+  /** GET /auth/me (optional explicit token override during portal rehydration) */
+  async getMe(tokenOverride = null) {
+    const config = tokenOverride
+      ? { headers: { Authorization: `Bearer ${tokenOverride}` } }
+      : undefined
+    const { data } = await apiClient.get('/auth/me', config)
     return data
   },
 
@@ -34,6 +45,12 @@ export const authApi = {
   /** POST /auth/refresh */
   async refreshToken() {
     const { data } = await apiClient.post('/auth/refresh', {})
+    return data
+  },
+
+  /** GET /auth/announcements */
+  async getAnnouncements() {
+    const { data } = await apiClient.get('/auth/announcements')
     return data
   },
 }

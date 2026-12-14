@@ -12,7 +12,14 @@ from app.models.menu_item import MenuItem
 from app.models.order import Order, OrderItem, OrderItemAddon
 from app.models.user import User
 from app.routes.admin import register_shared_routes
+from app.routes.auth import owner_login_handler
 from app.schemas.discount_schema import DiscountCreateSchema, DiscountUpdateSchema
+from app.services.subscription_service import (
+    check_cafe_plan_limit,
+    check_cafe_write_allowed,
+    get_latest_cafe_subscription,
+    is_subscription_read_only,
+)
 from app.utils.decorators import role_required
 from app.utils.error_handlers import BadRequestError, ConflictError, NotFoundError, UnprocessableError
 from app.utils.helpers import get_json_body, parse_optional_bool, parse_pagination, quantize_money
@@ -234,6 +241,7 @@ def list_discounts_handler():
 
 @role_required("owner", "manager")
 def create_discount_handler():
+    check_cafe_plan_limit(g.current_cafe_id, "discounts")
     payload = discount_create_schema.load(get_json_body())
 
     existing = Discount.query.filter_by(
@@ -272,6 +280,7 @@ def get_discount_handler(discount_id: int):
 
 @role_required("owner", "manager")
 def update_discount_handler(discount_id: int):
+    check_cafe_write_allowed(g.current_cafe_id)
     payload = discount_update_schema.load(get_json_body())
     discount = Discount.query.filter_by(
         cafe_id=g.current_cafe_id, discount_id=discount_id
@@ -331,6 +340,16 @@ def delete_discount_handler(discount_id: int):
     return {"message": "Discount deleted"}, 200
 
 
+@owner_bp.get("/subscription")
+@role_required("owner", "manager")
+def owner_subscription_status():
+    sub = get_latest_cafe_subscription(g.current_cafe_id)
+    return {
+        "subscription": sub.to_dict(include_plan=True) if sub else None,
+        "is_read_only": is_subscription_read_only(sub),
+    }, 200
+
+
 owner_bp.add_url_rule("/discounts", view_func=list_discounts_handler, methods=["GET"])
 owner_bp.add_url_rule("/discounts", view_func=create_discount_handler, methods=["POST"])
 owner_bp.add_url_rule(
@@ -349,4 +368,5 @@ register_shared_routes(
     include_cafe_patch=True,
     users_prefix="/staff",
     allow_user_write=True,
+    login_view_func=owner_login_handler,
 )

@@ -1,3 +1,8 @@
+from flask_jwt_extended import create_access_token
+
+from app.extensions import db
+from app.models.cafe import Cafe
+from app.models.user import User
 from tests.conftest import auth_headers, register_cafe_owner
 
 
@@ -221,3 +226,86 @@ def test_role_restrictions_last_owner_and_cross_tenant_isolation(client):
         ).status_code
         == 404
     )
+
+
+def test_portal_login_isolation_and_superadmin_role_claim_check(client, app):
+    with app.app_context():
+        super_user = User(
+            cafe_id=None,
+            food_court_id=None,
+            name="Super Admin",
+            email="super@portal.test",
+            role="admin",
+            platform_role="super_admin",
+            is_active=True,
+        )
+        super_user.set_password("Admin@123")
+        db.session.add(super_user)
+        db.session.commit()
+        super_id = super_user.user_id
+
+    cafe = register_cafe_owner(
+        client, cafe_name="Portal Cafe", owner_name="Portal Owner", email="owner@portal.test"
+    )
+    owner_user_id = cafe["user"]["user_id"]
+    cafe_id = cafe["cafe"]["cafe_id"]
+
+    # Superadmin login rejects cafe owner; Owner login rejects superadmin
+    assert (
+        client.post(
+            "/superadmin/login", json={"email": "owner@portal.test", "password": "Secret@123"}
+        ).status_code
+        == 403
+    )
+    assert (
+        client.post(
+            "/owner/login", json={"email": "super@portal.test", "password": "Admin@123"}
+        ).status_code
+        == 403
+    )
+
+    # Standalone cafe owner rejected by /stall/login; accepted once converted to stall
+    assert (
+        client.post(
+            "/stall/login", json={"email": "owner@portal.test", "password": "Secret@123"}
+        ).status_code
+        == 403
+    )
+    with app.app_context():
+        c = Cafe.query.filter_by(cafe_id=cafe_id).first()
+        c.outlet_type = "stall"
+        db.session.commit()
+    assert (
+        client.post(
+            "/stall/login", json={"email": "owner@portal.test", "password": "Secret@123"}
+        ).status_code
+        == 200
+    )
+
+    # Superadmin login succeeds and /superadmin/* rejects mismatched role claims even with valid signature
+    sa_login = client.post(
+        "/superadmin/login", json={"email": "super@portal.test", "password": "Admin@123"}
+    )
+    assert sa_login.status_code == 200
+    sa_token = sa_login.get_json()["access_token"]
+    assert client.get("/superadmin/cafes", headers=auth_headers(sa_token)).status_code == 200
+
+    owner_login = client.post(
+        "/owner/login", json={"email": "owner@portal.test", "password": "Secret@123"}
+    )
+    assert owner_login.status_code == 200
+    owner_valid_token = owner_login.get_json()["access_token"]
+    assert client.get("/superadmin/cafes", headers=auth_headers(owner_valid_token)).status_code == 403
+
+    with app.app_context():
+        # Owner user token carrying forged platform_role or mismatched claim cannot access /superadmin/*
+        forged_owner_token = create_access_token(
+            identity=str(owner_user_id),
+            additional_claims={"role": "admin", "platform_role": "super_admin"},
+        )
+        mismatched_sa_token = create_access_token(
+            identity=str(super_id),
+            additional_claims={"role": "owner", "platform_role": "super_admin"},
+        )
+    assert client.get("/superadmin/cafes", headers=auth_headers(forged_owner_token)).status_code == 401
+    assert client.get("/superadmin/cafes", headers=auth_headers(mismatched_sa_token)).status_code == 401

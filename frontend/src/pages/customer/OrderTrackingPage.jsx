@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react'
-import { ArrowLeft, Receipt, RefreshCw, XCircle } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ArrowLeft, CreditCard, Receipt, RefreshCw, XCircle } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { Link, useOutletContext, useParams } from 'react-router-dom'
 import { customerApi } from '../../api'
@@ -11,17 +11,22 @@ import {
   Skeleton,
   Stepper,
 } from '../../components'
+import { OrderReadyAlertControls } from '../../components/customer/OrderReadyAlertControls'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { usePolling } from '../../hooks/usePolling'
+import { paymentService } from '../../services/paymentService'
 import { useCartStore } from '../../store/cartStore'
 import { parseApiError } from '../../utils/apiErrors'
+import { useOutletRouteContext } from '../../utils/customerPaths'
 import { formatCurrency, formatDateTime, formatTime } from '../../utils/formatters'
+import { triggerNativeReadyNotification } from '../../utils/notifications'
 import {
   canCustomerCancelOrder,
   ORDER_STATUS_FLOW,
   ORDER_STATUS_META,
   PAYMENT_STATUS_META,
 } from '../../utils/orderHelpers'
+import { startReadyBuzzer } from '../../utils/sound'
 
 const TRACKING_STEPS = ORDER_STATUS_FLOW.map((status) => ({
   key: status,
@@ -29,8 +34,11 @@ const TRACKING_STEPS = ORDER_STATUS_FLOW.map((status) => ({
 }))
 
 export function OrderTrackingPage() {
-  const { cafeId, orderId } = useParams()
+  const { orderId } = useParams()
+  const { cafeId, basePath, isStallRoute } = useOutletRouteContext()
   const { cafe } = useOutletContext() || {}
+  const outletBase = basePath || `/c/${cafeId}`
+  const isStall = isStallRoute || cafe?.outlet_type === 'stall'
   const tableNo = useCartStore((s) => s.tableNo)
   useDocumentTitle(`Order #${orderId}`)
 
@@ -39,24 +47,58 @@ export function OrderTrackingPage() {
   const [error, setError] = useState('')
   const [cancelOpen, setCancelOpen] = useState(false)
   const [cancelling, setCancelling] = useState(false)
+  const [gatewayStatus, setGatewayStatus] = useState(null)
+  const [payingOnline, setPayingOnline] = useState(false)
+  const [readyAlert, setReadyAlert] = useState(null)
+  const prevStatusRef = useRef(null)
+
+  useEffect(() => {
+    let active = true
+    paymentService.getGatewayStatus().then((status) => {
+      if (active) setGatewayStatus(status)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
 
   const isTerminal =
     order?.status === 'served' || order?.status === 'cancelled'
 
+  const stallDisplayName = cafe?.name || `Stall #${cafeId}`
+
   const fetchOrder = useCallback(async () => {
     try {
       const res = await customerApi.getOrder(cafeId, orderId)
-      setOrder(res.order)
+      const incoming = res.order
+      setOrder(incoming)
       setError('')
+
+      const prev = prevStatusRef.current
+      prevStatusRef.current = incoming.status
+      if (prev && prev !== 'ready' && incoming.status === 'ready') {
+        const label = incoming.token_label || `#${incoming.order_id}`
+        startReadyBuzzer()
+        triggerNativeReadyNotification({
+          title: 'Your Order is Ready!',
+          body: `Order ${label} is ready at ${stallDisplayName}`,
+          orderId: incoming.order_id,
+        })
+        setReadyAlert({
+          tokenLabel: label,
+          stallName: stallDisplayName,
+          pickupCode: incoming.pickup_code || null,
+        })
+      }
     } catch (err) {
       const parsed = parseApiError(err, 'Unable to load order')
       setError(parsed.message)
     } finally {
       setLoading(false)
     }
-  }, [cafeId, orderId])
+  }, [cafeId, orderId, stallDisplayName])
 
-  const { isRefreshing, lastUpdated, refreshNow } = usePolling(fetchOrder, 7000, {
+  const { isRefreshing, lastUpdated, refreshNow } = usePolling(fetchOrder, 5000, {
     enabled: !isTerminal,
     immediate: true,
   })
@@ -74,6 +116,30 @@ export function OrderTrackingPage() {
       await fetchOrder()
     } finally {
       setCancelling(false)
+    }
+  }
+
+  const handlePayOnline = async () => {
+    if (!order) return
+    setPayingOnline(true)
+    const result = await paymentService.initiateRazorpayPayment({
+      cafeId,
+      order,
+      cafe,
+    })
+    setPayingOnline(false)
+
+    if (result.status === 'paid') {
+      if (result.order) setOrder(result.order)
+      else await fetchOrder()
+      toast.success('Payment verified!')
+    } else if (result.status === 'failed') {
+      if (result.order) setOrder(result.order)
+      toast.error(result.reason || 'Payment failed')
+    } else if (result.status === 'cancelled_by_user') {
+      toast('Payment cancelled')
+    } else if (result.reason) {
+      toast.error(result.reason)
     }
   }
 
@@ -103,7 +169,7 @@ export function OrderTrackingPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
-          to={`/c/${cafeId}/menu${tableNo ? `?table=${encodeURIComponent(tableNo)}` : ''}`}
+          to={`${outletBase}/menu${!isStall && tableNo ? `?table=${encodeURIComponent(tableNo)}` : ''}`}
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#6d472c] hover:text-[#9c4a11] dark:text-[#d6c2b0]"
         >
           <ArrowLeft className="h-4 w-4" />
@@ -128,8 +194,43 @@ export function OrderTrackingPage() {
         </div>
       </div>
 
+      {/* Ready Buzzer & Push Notification Bar + Full-Screen Overlay */}
+      {!isTerminal && (
+        <OrderReadyAlertControls
+          orderIds={[order.order_id]}
+          readyAlert={readyAlert}
+          onDismissReadyAlert={() => setReadyAlert(null)}
+        />
+      )}
+
       {/* Status Stepper Card */}
       <section className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-5 sm:p-6 space-y-6 shadow-xs">
+        {(order.token_label || order.pickup_code) && order.status !== 'cancelled' && (
+          <div className="rounded-2xl border-2 border-[#e5d5c1] dark:border-[#433227] bg-[#fcf9f4] dark:bg-[#1a130e] p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 items-center text-center sm:text-left">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-[#845a3a] dark:text-[#bc9e82]">
+                Your Order Token
+              </p>
+              <p className="mt-1 text-4xl sm:text-5xl font-black tracking-tight text-[#27160c] dark:text-[#f6efe4]">
+                {order.token_label || `#${order.order_id}`}
+              </p>
+            </div>
+            {order.pickup_code && (
+              <div className="sm:border-l sm:border-[#e5d5c1] sm:dark:border-[#433227] sm:pl-5">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#845a3a] dark:text-[#bc9e82]">
+                  Counter Pickup Code
+                </p>
+                <p className="mt-1 text-3xl sm:text-4xl font-black tracking-widest text-[#9c4a11] dark:text-[#fdba74]">
+                  {order.pickup_code}
+                </p>
+                <p className="mt-0.5 text-xs font-medium text-[#6d472c] dark:text-[#d6c2b0]">
+                  Show this code at the counter when collecting.
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -138,6 +239,9 @@ export function OrderTrackingPage() {
                 {statusMeta.label}
               </Badge>
               <Badge tone={payMeta.tone}>{payMeta.label}</Badge>
+              {order.razorpay_payment_id && (
+                <Badge tone="info">RZP: {order.razorpay_payment_id}</Badge>
+              )}
             </div>
             <p className="mt-1 text-xs text-[#6d472c] dark:text-[#d6c2b0]">
               Placed {formatDateTime(order.created_at)}
@@ -146,7 +250,22 @@ export function OrderTrackingPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <Link to={`/c/${cafeId}/orders/${order.order_id}/bill`}>
+            {order.payment_status !== 'paid' &&
+              order.status !== 'cancelled' &&
+              gatewayStatus?.configured && (
+                <Button
+                  size="sm"
+                  variant="success"
+                  loading={payingOnline}
+                  onClick={handlePayOnline}
+                  leftIcon={<CreditCard className="h-4 w-4" />}
+                >
+                  {order.payment_status === 'failed'
+                    ? 'Retry Online Payment'
+                    : `Pay now online (${formatCurrency(order.total, currency)})`}
+                </Button>
+              )}
+            <Link to={`${outletBase}/orders/${order.order_id}/bill`}>
               <Button variant="secondary" size="sm" leftIcon={<Receipt className="h-4 w-4" />}>
                 View Bill / PDF
               </Button>
@@ -163,6 +282,24 @@ export function OrderTrackingPage() {
             )}
           </div>
         </div>
+
+        {order.payment_mode === 'counter' &&
+          order.payment_status !== 'paid' &&
+          order.status !== 'cancelled' && (
+            <div className="rounded-xl border border-[#fcd34d] bg-[#fefce8] dark:border-[#78350f] dark:bg-[#2d210b] px-4 py-3 text-xs text-[#92400e] dark:text-[#fcd34d] flex flex-wrap items-center justify-between gap-3">
+              <p>
+                <strong>Pay at counter selected:</strong> Show token{' '}
+                <strong>{order.token_label || `#${order.order_id}`}</strong> and pay{' '}
+                <strong>{formatCurrency(order.total, currency)}</strong> at pickup — or pay online
+                now to skip the counter queue.
+              </p>
+              {gatewayStatus?.configured && (
+                <Button size="sm" variant="primary" loading={payingOnline} onClick={handlePayOnline}>
+                  Pay now online
+                </Button>
+              )}
+            </div>
+          )}
 
         <Stepper
           steps={TRACKING_STEPS}
