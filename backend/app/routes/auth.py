@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, current_app, g, request
 from flask_jwt_extended import create_access_token, decode_token
+from sqlalchemy import func
 
 from app.extensions import db
 from app.models.cafe import Cafe
@@ -186,7 +187,7 @@ def _authenticate_for_portal(
     payload = login_schema.load(get_json_body())
     email = payload["email"]
 
-    user = User.query.filter_by(email=email).first()
+    user = User.query.filter(func.lower(User.email) == email).first()
     if user is None or not user.check_password(payload["password"]):
         _record_login_history(
             email=email, success=False, user=user, failure_reason="Invalid credentials"

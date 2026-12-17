@@ -3,6 +3,7 @@ from decimal import Decimal
 
 from app import create_app
 from app.extensions import db
+from app.services.super_admin_service import ensure_bootstrap_super_admin
 from app.models.addon import Addon, AddonGroup
 from app.models.cafe import Cafe
 from app.models.cafe_table import CafeTable
@@ -65,20 +66,13 @@ def _ensure_plans() -> list[Plan]:
 
 
 def _ensure_super_admin() -> User:
-    admin = User.query.filter_by(email="admin@platform.local").first()
+    admin = ensure_bootstrap_super_admin(
+        email="admin@platform.local",
+        password="Admin@123",
+        name="Platform Super Admin",
+    )
     if admin is None:
-        admin = User(
-            cafe_id=None,
-            food_court_id=None,
-            name="Platform Super Admin",
-            email="admin@platform.local",
-            role="admin",
-            platform_role="super_admin",
-            is_active=True,
-        )
-        admin.set_password("Admin@123")
-        db.session.add(admin)
-        db.session.flush()
+        raise RuntimeError("Failed to create or load super admin account")
     return admin
 
 

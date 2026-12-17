@@ -41,8 +41,6 @@ def create_app(config_name: str | None = None) -> Flask:
             )
         if "RAZORPAY_WEBHOOK_SECRET" in env_vals and env_vals["RAZORPAY_WEBHOOK_SECRET"] is not None:
             app.config["RAZORPAY_WEBHOOK_SECRET"] = env_vals["RAZORPAY_WEBHOOK_SECRET"]
-        if "CORS_ORIGINS" in env_vals and env_vals["CORS_ORIGINS"]:
-            app.config["CORS_ORIGINS"] = _parse_origins(env_vals["CORS_ORIGINS"])
         if "FRONTEND_URL" in env_vals and env_vals["FRONTEND_URL"]:
             app.config["FRONTEND_URL"] = env_vals["FRONTEND_URL"].rstrip("/")
         if "VAPID_PUBLIC_KEY" in env_vals and env_vals["VAPID_PUBLIC_KEY"] is not None:
@@ -53,13 +51,30 @@ def create_app(config_name: str | None = None) -> Flask:
             app.config["VAPID_SUBJECT"] = env_vals["VAPID_SUBJECT"]
     app.json.sort_keys = False
 
+    allowed_origins = (
+        list(app.config["CORS_ORIGINS"])
+        if selected_config == "testing"
+        else _parse_origins(os.getenv("CORS_ORIGINS"))
+    )
+    app.config["CORS_ORIGINS"] = allowed_origins
+    # Temporary startup log to verify resolved CORS origins in Render logs
+    print(f"[CORS] Allowed origins: {allowed_origins}", flush=True)
+    app.logger.info("CORS allowed origins: %s", allowed_origins)
+
     # Initialize extensions
     db.init_app(app)
     migrate.init_app(app, db)
     jwt.init_app(app)
     cors.init_app(
         app,
-        resources={r"/*": {"origins": app.config.get("CORS_ORIGINS", ["http://localhost:5173"])}},
+        resources={
+            r"/*": {
+                "origins": allowed_origins,
+                "methods": ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+                "allow_headers": ["Content-Type", "Authorization"],
+                "max_age": 600,
+            }
+        },
         supports_credentials=True,
     )
 
@@ -88,4 +103,18 @@ def create_app(config_name: str | None = None) -> Flask:
     app.register_blueprint(super_admin_bp)
 
     register_error_handlers(app)
+
+    if selected_config != "testing":
+        if os.getenv("SUPERADMIN_EMAIL"):
+            app.config["SUPERADMIN_EMAIL"] = os.getenv("SUPERADMIN_EMAIL").strip().lower()
+        if os.getenv("SUPERADMIN_PASSWORD"):
+            app.config["SUPERADMIN_PASSWORD"] = os.getenv("SUPERADMIN_PASSWORD")
+        if os.getenv("SUPERADMIN_NAME"):
+            app.config["SUPERADMIN_NAME"] = os.getenv("SUPERADMIN_NAME").strip()
+
+        from app.services.super_admin_service import ensure_bootstrap_super_admin
+
+        with app.app_context():
+            ensure_bootstrap_super_admin()
+
     return app
