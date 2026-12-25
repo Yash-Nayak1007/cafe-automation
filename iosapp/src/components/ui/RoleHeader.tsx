@@ -1,12 +1,14 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 
 import { Badge } from '@/components/ui/Badge';
+import { NotificationModal } from '@/components/ui/NotificationModal';
 import { PORTAL_META, type AppPortal } from '@/constants/roles';
 import { Radius, Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/useAuth';
+import { useNotifications } from '@/hooks/useNotifications';
 import { useTheme } from '@/hooks/useTheme';
 
 interface RoleHeaderProps {
@@ -17,7 +19,12 @@ export function RoleHeader({ portal }: RoleHeaderProps) {
   const theme = useTheme();
   const router = useRouter();
   const { user, cafe, signOut } = useAuth();
+  const { alertsEnabled, permissionStatus } = useNotifications();
+  const [notifOpen, setNotifOpen] = useState(false);
   const meta = PORTAL_META[portal];
+
+  const isAlertsActive = alertsEnabled && permissionStatus === 'granted';
+  const needsAttention = alertsEnabled && permissionStatus === 'denied';
 
   const handleConfirmSignOut = () => {
     Alert.alert('Sign Out', 'Sign out of BiteByte on this device?', [
@@ -68,6 +75,39 @@ export function RoleHeader({ portal }: RoleHeaderProps) {
       <View style={styles.actions}>
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel="Order notifications"
+          hitSlop={8}
+          onPress={() => setNotifOpen(true)}
+          style={[
+            styles.iconBtn,
+            {
+              backgroundColor: isAlertsActive
+                ? theme.primarySoft
+                : theme.surfaceElevated,
+              borderColor: theme.border,
+            },
+          ]}>
+          <Ionicons
+            name={alertsEnabled ? 'notifications-outline' : 'notifications-off-outline'}
+            size={18}
+            color={isAlertsActive ? theme.primary : theme.text}
+          />
+          <View
+            style={[
+              styles.statusDot,
+              {
+                backgroundColor: isAlertsActive
+                  ? theme.success
+                  : needsAttention
+                    ? theme.danger
+                    : theme.warning,
+                borderColor: theme.surface,
+              },
+            ]}
+          />
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
           accessibilityLabel="Change password"
           hitSlop={8}
           onPress={() => router.push('/change-password')}
@@ -89,6 +129,11 @@ export function RoleHeader({ portal }: RoleHeaderProps) {
           <Ionicons name="log-out-outline" size={18} color={theme.danger} />
         </Pressable>
       </View>
+
+      <NotificationModal
+        visible={notifOpen}
+        onClose={() => setNotifOpen(false)}
+      />
     </View>
   );
 }
@@ -126,11 +171,21 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   iconBtn: {
-    width: 42,
-    height: 42,
+    width: 40,
+    height: 40,
     borderRadius: Radius.md,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
+  },
+  statusDot: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    borderWidth: 1.5,
   },
 });

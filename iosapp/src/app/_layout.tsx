@@ -13,6 +13,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { getHomeHrefForPortal } from '@/constants/roles';
 import { AuthProvider } from '@/context/AuthContext';
+import { NotificationProvider } from '@/context/NotificationContext';
 import { useAuth } from '@/hooks/useAuth';
 import { useColorScheme } from '@/hooks/useColorScheme';
 import { useTheme } from '@/hooks/useTheme';
@@ -92,7 +93,9 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
-        <AuthNavigationGate />
+        <NotificationProvider>
+          <AuthNavigationGate />
+        </NotificationProvider>
       </AuthProvider>
     </SafeAreaProvider>
   );

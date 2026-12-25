@@ -1,16 +1,13 @@
 import React from 'react';
 
-import { RoleOverviewCard } from '@/components';
+import { KitchenBoardView, ScreenContainer } from '@/components';
 
-export default function KitchenHomeScreen() {
+export default function KitchenBoardScreen() {
   return (
-    <RoleOverviewCard
-      portal="kitchen"
-      upcomingFeatures={[
-        'Live kitchen queue polling every 6 seconds',
-        'One-tap Start Preparing, Mark Ready & Cancel controls',
-        'Quick 86 / Out-of-Stock toggles for items & add-ons',
-      ]}
-    />
+    <ScreenContainer
+      edges={['top', 'left', 'right', 'bottom']}
+      contentContainerStyle={{ paddingHorizontal: 0, paddingVertical: 0 }}>
+      <KitchenBoardView headerPortal="kitchen" />
+    </ScreenContainer>
   );
 }
