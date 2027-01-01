@@ -12,7 +12,7 @@ export function FcManagerQrPage() {
 
   return (
     <div className="space-y-5">
-      <div className="no-print flex flex-wrap gap-2 border-b border-[#e5d5c1] dark:border-[#433227] pb-3">
+      <div className="no-print flex flex-wrap gap-2 border-b border-[var(--surface-border)] pb-3">
         <Button
           variant={tab === 'stalls' ? 'primary' : 'outline'}
           size="sm"

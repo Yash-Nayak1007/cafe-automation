@@ -78,10 +78,10 @@ export function OrderReadyAlertControls({ orderIds, readyAlert, onDismissReadyAl
 
   return (
     <>
-      <div className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-[#fcf9f4] dark:bg-[#1a130e] p-4 space-y-2.5">
+      <div className="rounded-[var(--radius-card)] border border-[var(--surface-border)] bg-[var(--surface-card)] p-4 space-y-2.5 shadow-[var(--shadow-card)]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <BellRing className="h-4 w-4 text-[#9c4a11]" aria-hidden="true" />
+            <BellRing className="h-4 w-4 text-[var(--bb-primary)]" aria-hidden="true" />
             <p className="text-sm font-bold">Pickup Ready Alerts</p>
           </div>
 
@@ -114,8 +114,8 @@ export function OrderReadyAlertControls({ orderIds, readyAlert, onDismissReadyAl
           <p className="text-xs font-medium text-[#15803d] dark:text-[#86efac]">{pushNote}</p>
         )}
 
-        <p className="text-[11px] text-[#6d472c] dark:text-[#d6c2b0] flex items-start gap-1.5">
-          <Info className="h-3.5 w-3.5 shrink-0 mt-0.5 text-[#9c4a11]" aria-hidden="true" />
+        <p className="text-[11px] text-[var(--text-secondary)] flex items-start gap-1.5">
+          <Info className="h-3.5 w-3.5 shrink-0 mt-0.5 text-[var(--bb-primary)]" aria-hidden="true" />
           <span>
             Keep this page open to hear the pickup buzzer.{' '}
             <strong>iOS Safari note:</strong> Web Push notifications only work when you add this
@@ -131,21 +131,21 @@ export function OrderReadyAlertControls({ orderIds, readyAlert, onDismissReadyAl
           aria-label="Order Ready Alert"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
         >
-          <div className="w-full max-w-md rounded-3xl border-4 border-[#16a34a] bg-white dark:bg-[#1e1610] p-6 sm:p-8 text-center space-y-5 shadow-2xl animate-pulse">
+          <div className="w-full max-w-md rounded-3xl border-4 border-[#16a34a] bg-[var(--surface-card)] p-6 sm:p-8 text-center space-y-5 shadow-2xl animate-pulse">
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#dcfce7] text-[#15803d]">
               <BellRing className="h-9 w-9" aria-hidden="true" />
             </div>
 
             <div className="space-y-2">
               <Badge tone="success">Ready for Pickup</Badge>
-              <h2 className="text-2xl sm:text-3xl font-black text-[#27160c] dark:text-[#f6efe4]">
+              <h2 className="text-2xl sm:text-3xl font-black text-[var(--text-primary)]">
                 Your order is ready: Token {readyAlert.tokenLabel}, collect from{' '}
                 {readyAlert.stallName}
               </h2>
               {readyAlert.pickupCode && (
-                <p className="text-sm text-[#6d472c] dark:text-[#d6c2b0]">
+                <p className="text-sm text-[var(--text-secondary)]">
                   Show Pickup Code:{' '}
-                  <strong className="text-lg font-black tracking-widest text-[#9c4a11] dark:text-[#fdba74]">
+                  <strong className="text-lg font-black tracking-widest text-[var(--bb-primary)]">
                     {readyAlert.pickupCode}
                   </strong>
                 </p>

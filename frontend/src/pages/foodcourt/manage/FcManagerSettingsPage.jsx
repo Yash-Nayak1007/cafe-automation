@@ -84,7 +84,7 @@ export function FcManagerSettingsPage() {
     <div className="space-y-6 max-w-3xl">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Food Court Settings</h1>
-        <p className="text-sm text-[#6d472c] dark:text-[#d6c2b0]">
+        <p className="text-sm text-[var(--text-muted)]">
           Configure food court details, logo, contact information, and your account password.
         </p>
       </div>
@@ -96,10 +96,10 @@ export function FcManagerSettingsPage() {
       ) : (
         <form
           onSubmit={handleSave}
-          className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-6 space-y-4 shadow-xs"
+          className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-6 space-y-4 shadow-[var(--shadow-card)]"
         >
           <div className="flex items-center gap-2 pb-1">
-            <Store className="h-5 w-5 text-[#9c4a11]" />
+            <Store className="h-5 w-5 text-[var(--bb-primary)]" />
             <h2 className="text-lg font-bold">Profile Details</h2>
           </div>
 
@@ -153,10 +153,10 @@ export function FcManagerSettingsPage() {
         </form>
       )}
 
-      <section className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-5 flex items-center justify-between gap-4 shadow-xs">
+      <section className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-5 flex items-center justify-between gap-4 shadow-[var(--shadow-card)]">
         <div>
           <h2 className="font-bold text-base">Account Password</h2>
-          <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">
+          <p className="text-xs text-[var(--text-muted)]">
             Update your Food Court Manager login password.
           </p>
         </div>

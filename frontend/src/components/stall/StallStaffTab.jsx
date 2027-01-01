@@ -129,10 +129,10 @@ export function StallStaffTab() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold flex items-center gap-2">
-            <Users className="h-5 w-5 text-[#9c4a11]" />
+            <Users className="h-5 w-5 text-[var(--bb-primary)]" />
             Stall Team (Owner + Staff)
           </h2>
-          <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">
+          <p className="text-xs text-[var(--text-muted)]">
             Stalls allow up to 3 user accounts (1 owner + up to 2 staff). Currently{' '}
             <strong>
               {users.length} / {maxUsers}
@@ -151,7 +151,7 @@ export function StallStaffTab() {
       </div>
 
       {loading ? (
-        <Skeleton className="h-48 w-full rounded-2xl" />
+        <Skeleton className="h-48 w-full rounded-[12px]" />
       ) : error ? (
         <ErrorState title="Could not load stall team" message={error} onRetry={loadUsers} />
       ) : (
@@ -159,7 +159,7 @@ export function StallStaffTab() {
           {users.map((u) => (
             <div
               key={u.user_id}
-              className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-4 flex flex-wrap items-center justify-between gap-3"
+              className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-4 flex flex-wrap items-center justify-between gap-3"
             >
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
@@ -169,7 +169,7 @@ export function StallStaffTab() {
                     {u.is_active ? 'Active' : 'Inactive'}
                   </Badge>
                 </div>
-                <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">{u.email}</p>
+                <p className="text-xs text-[var(--text-muted)]">{u.email}</p>
               </div>
 
               <div className="flex items-center gap-2">

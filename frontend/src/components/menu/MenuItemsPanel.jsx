@@ -190,7 +190,7 @@ export function MenuItemsPanel({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold">Menu Items ({filtered.length})</h2>
-          <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">
+          <p className="text-xs text-[var(--text-muted)]">
             Manage dishes, pricing, schedules, variants, and add-on group links.
           </p>
         </div>
@@ -204,10 +204,10 @@ export function MenuItemsPanel({
       </div>
 
       {/* Filters */}
-      <div className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="relative">
           <Search
-            className="h-4 w-4 text-[#845a3a] absolute left-3.5 top-1/2 -translate-y-1/2"
+            className="h-4 w-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2"
             aria-hidden="true"
           />
           <input
@@ -216,7 +216,7 @@ export function MenuItemsPanel({
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search items..."
             aria-label="Search menu items"
-            className="w-full rounded-xl border border-[#dbc2a3] dark:border-[#433227] bg-[#fcf9f4] dark:bg-[#1a130e] pl-10 pr-4 py-2 text-sm min-h-[42px]"
+            className="w-full rounded-[10px] border border-[var(--surface-border)] bg-[var(--surface-bg)] text-[var(--text-primary)] pl-10 pr-4 py-2 text-sm min-h-[42px] focus:border-[var(--bb-primary)] focus:outline-none"
           />
         </div>
         <Select
@@ -269,7 +269,7 @@ export function MenuItemsPanel({
           {filtered.map((item) => (
             <div
               key={item.item_id}
-              className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-xs"
+              className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-[var(--shadow-card)]"
             >
               <div className="space-y-1.5 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
@@ -292,13 +292,13 @@ export function MenuItemsPanel({
                 </div>
 
                 {item.description && (
-                  <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0] line-clamp-2">
+                  <p className="text-xs text-[var(--text-muted)] line-clamp-2">
                     {item.description}
                   </p>
                 )}
 
-                <div className="flex flex-wrap items-center gap-3 text-xs text-[#845a3a] dark:text-[#bc9e82]">
-                  <span className="font-bold text-[#27160c] dark:text-[#f6efe4]">
+                <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--text-muted)]">
+                  <span className="font-bold text-[var(--text-primary)]">
                     Base: {formatCurrency(item.base_price, currency)}
                   </span>
                   <span>{item.variants?.length || 0} variant(s)</span>
@@ -473,7 +473,7 @@ export function MenuItemsPanel({
                 type="checkbox"
                 checked={form.is_available}
                 onChange={(e) => setForm((f) => ({ ...f, is_available: e.target.checked }))}
-                className="h-4 w-4 accent-[#9c4a11]"
+                className="h-4 w-4 accent-[var(--bb-primary)]"
               />
               Currently available (In Stock)
             </label>

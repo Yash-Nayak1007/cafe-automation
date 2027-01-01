@@ -5,9 +5,11 @@ import uuid
 from decimal import Decimal
 from pathlib import Path
 
+import razorpay
 import requests
 from dotenv import dotenv_values
 from flask import current_app
+from razorpay.errors import SignatureVerificationError
 
 from app.config import _parse_bool
 from app.extensions import db
@@ -97,24 +99,37 @@ class PaymentService:
     def create_remote_or_mock_order(
         cls,
         *,
-        amount_decimal: Decimal | float | int | str,
-        currency: str,
-        receipt: str,
-        notes: dict[str, str],
-        mock_order_id: str,
+        amount_decimal: Decimal | float | int | str | None = None,
+        amount_paise: int | None = None,
+        currency: str = "INR",
+        receipt: str = "",
+        notes: dict[str, str] | None = None,
+        mock_order_id: str = "",
+        auth_error_status: int = 502,
+        api_error_status: int = 502,
     ) -> tuple[str, str, int, str, dict]:
         key_id, key_secret, mock_mode = cls._get_credentials()
-        amount_subunits = int((Decimal(str(amount_decimal)) * 100).to_integral_value())
-        if amount_subunits <= 0:
+        if amount_paise is not None:
+            amount_subunits = int(amount_paise)
+        elif amount_decimal is not None:
+            amount_subunits = int((Decimal(str(amount_decimal)) * 100).to_integral_value())
+        else:
+            raise BadRequestError("Order amount is required for gateway payment")
+
+        if amount_subunits < 100:
             raise BadRequestError(
-                "Order total must be greater than zero for gateway payment"
+                "Order amount must be at least 100 paise (1.00) for gateway payment"
             )
 
         normalized_currency = (currency or "INR").strip().upper()
-        truncated_receipt = receipt[:40]
+        if len(normalized_currency) != 3 or not normalized_currency.isalpha():
+            raise BadRequestError("Currency must be a valid 3-letter ISO code")
+
+        truncated_receipt = (receipt or f"rcpt_{uuid.uuid4().hex[:16]}")[:40]
+        resolved_notes = notes or {}
 
         if mock_mode:
-            rzp_order_id = mock_order_id
+            rzp_order_id = mock_order_id or f"order_mock_{uuid.uuid4().hex[:12]}"
             gateway_payload = {
                 "id": rzp_order_id,
                 "entity": "order",
@@ -133,13 +148,13 @@ class PaymentService:
                         "amount": amount_subunits,
                         "currency": normalized_currency,
                         "receipt": truncated_receipt,
-                        "notes": notes,
+                        "notes": resolved_notes,
                     },
                     timeout=15,
                 )
             except requests.RequestException as exc:
                 raise APIError(
-                    f"Payment gateway unavailable: {exc}", status_code=502
+                    f"Payment gateway unavailable: {exc}", status_code=api_error_status
                 ) from exc
 
             if response.status_code not in (200, 201):
@@ -152,28 +167,59 @@ class PaymentService:
                 if response.status_code == 401:
                     raise APIError(
                         "Razorpay authentication failed. Check RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET.",
-                        status_code=502,
+                        status_code=auth_error_status,
                     )
                 detail = f": {err_desc}" if err_desc else ""
                 raise APIError(
                     f"Razorpay order creation failed ({response.status_code}){detail}",
-                    status_code=502,
+                    status_code=api_error_status,
                 )
 
             try:
                 gateway_payload = response.json()
             except ValueError as exc:
                 raise APIError(
-                    "Razorpay returned an unreadable response", status_code=502
+                    "Razorpay returned an unreadable response", status_code=api_error_status
                 ) from exc
 
             rzp_order_id = gateway_payload.get("id")
             if not rzp_order_id:
                 raise APIError(
-                    "Razorpay order creation response missing order id", status_code=502
+                    "Razorpay order creation response missing order id", status_code=api_error_status
                 )
 
         return key_id, rzp_order_id, amount_subunits, normalized_currency, gateway_payload
+
+    @classmethod
+    def create_direct_order(
+        cls,
+        *,
+        amount_paise: int,
+        currency: str = "INR",
+        receipt: str | None = None,
+        notes: dict[str, str] | None = None,
+    ) -> dict:
+        """Create a standalone Razorpay order from an amount in paise."""
+        key_id, rzp_order_id, amount_subunits, normalized_currency, gateway_payload = (
+            cls.create_remote_or_mock_order(
+                amount_paise=amount_paise,
+                currency=currency,
+                receipt=receipt or f"rcpt_{uuid.uuid4().hex[:16]}",
+                notes=notes,
+                mock_order_id=f"order_mock_{uuid.uuid4().hex[:12]}",
+                auth_error_status=401,
+                api_error_status=500,
+            )
+        )
+        return {
+            "order_id": rzp_order_id,
+            "razorpay_order_id": rzp_order_id,
+            "key_id": key_id,
+            "razorpay_key_id": key_id,
+            "amount": amount_subunits,
+            "currency": normalized_currency,
+            "receipt": gateway_payload.get("receipt"),
+        }
 
     @classmethod
     def create_gateway_order(cls, cafe: Cafe, order: Order) -> dict:
@@ -227,10 +273,43 @@ class PaymentService:
         razorpay_signature: str,
         key_secret: str,
     ) -> bool:
-        expected_sig = cls.compute_signature(
-            razorpay_order_id, razorpay_payment_id, key_secret
-        )
-        return hmac.compare_digest(expected_sig, razorpay_signature.strip())
+        if (
+            not razorpay_order_id
+            or not razorpay_payment_id
+            or not razorpay_signature
+            or not key_secret
+        ):
+            return False
+        message = f"{razorpay_order_id}|{razorpay_payment_id}"
+        try:
+            return bool(
+                razorpay.Utility().verify_signature(
+                    message, razorpay_signature.strip(), key_secret
+                )
+            )
+        except SignatureVerificationError:
+            return False
+
+    @classmethod
+    def verify_direct_signature(
+        cls,
+        *,
+        razorpay_order_id: str,
+        razorpay_payment_id: str,
+        razorpay_signature: str,
+    ) -> dict:
+        """Verify standalone Razorpay payment signature without modifying order tables."""
+        _, key_secret, _ = cls._get_credentials()
+        if not cls.is_valid_signature(
+            razorpay_order_id, razorpay_payment_id, razorpay_signature, key_secret
+        ):
+            raise BadRequestError("Invalid Razorpay payment signature")
+        return {
+            "success": True,
+            "verified": True,
+            "order_id": razorpay_order_id,
+            "payment_id": razorpay_payment_id,
+        }
 
     @classmethod
     def verify_payment(

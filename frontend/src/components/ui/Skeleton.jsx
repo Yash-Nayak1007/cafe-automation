@@ -1,8 +1,8 @@
-export function Skeleton({ className = 'h-5 w-full rounded-lg' }) {
+export function Skeleton({ className = 'h-5 w-full rounded-[10px]' }) {
   return (
     <div
       aria-hidden="true"
-      className={`animate-pulse bg-[#ebdcca] dark:bg-[#362820] ${className}`}
+      className={`animate-pulse bg-[#e6ecef] dark:bg-[#232f34] ${className}`}
     />
   )
 }
@@ -13,14 +13,14 @@ export function CardSkeletonGrid({ count = 6 }) {
       {Array.from({ length: count }).map((_, idx) => (
         <div
           key={idx}
-          className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-4 space-y-3"
+          className="rounded-[var(--radius-card)] border border-[var(--surface-border)] bg-[var(--surface-card)] p-4 space-y-3"
         >
-          <Skeleton className="h-36 w-full rounded-xl" />
+          <Skeleton className="h-36 w-full rounded-[10px]" />
           <Skeleton className="h-5 w-2/3" />
           <Skeleton className="h-4 w-full" />
           <div className="flex justify-between items-center pt-1">
             <Skeleton className="h-6 w-20" />
-            <Skeleton className="h-9 w-24 rounded-xl" />
+            <Skeleton className="h-9 w-24 rounded-[10px]" />
           </div>
         </div>
       ))}

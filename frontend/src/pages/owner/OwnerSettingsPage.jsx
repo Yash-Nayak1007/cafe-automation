@@ -144,7 +144,7 @@ export function OwnerSettingsPage() {
     <div className="space-y-6 max-w-3xl">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Cafe Settings</h1>
-        <p className="text-sm text-[#6d472c] dark:text-[#d6c2b0]">
+        <p className="text-sm text-[var(--text-muted)]">
           Configure cafe profile, currency, tax percentage, and table QR menu links.
         </p>
       </div>
@@ -157,11 +157,11 @@ export function OwnerSettingsPage() {
         <>
           <form
             onSubmit={handleSave}
-            className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-5 sm:p-6 space-y-4 shadow-xs"
+            className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-5 sm:p-6 space-y-4 shadow-[var(--shadow-card)]"
             noValidate
           >
             <div className="flex items-center gap-2 pb-1">
-              <Store className="h-5 w-5 text-[#9c4a11]" />
+              <Store className="h-5 w-5 text-[var(--bb-primary)]" />
               <h2 className="text-lg font-bold">Profile & Tax Configuration</h2>
             </div>
 
@@ -244,7 +244,7 @@ export function OwnerSettingsPage() {
               error={fieldErrors.address}
             />
 
-            <div className="rounded-xl border border-[#e5d5c1] dark:border-[#433227] bg-[#fcf9f4] dark:bg-[#1a130e] p-4 space-y-3">
+            <div className="rounded-[10px] border border-[var(--surface-border)] bg-[var(--surface-bg)] p-4 space-y-3">
               <p className="text-sm font-bold">Online Payment Incentive &amp; Queue Priority</p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <Select
@@ -298,7 +298,7 @@ export function OwnerSettingsPage() {
                 type="checkbox"
                 checked={form.is_active}
                 onChange={(e) => setForm((f) => ({ ...f, is_active: e.target.checked }))}
-                className="h-4 w-4 accent-[#9c4a11]"
+                className="h-4 w-4 accent-[var(--bb-primary)]"
               />
               Cafe is active (unchecking hides the cafe from customers and blocks portal login)
             </label>
@@ -310,9 +310,9 @@ export function OwnerSettingsPage() {
             </div>
           </form>
 
-          <section className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-5 space-y-3 shadow-xs">
+          <section className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-5 space-y-3 shadow-[var(--shadow-card)]">
             <div className="flex items-center gap-2">
-              <QrCode className="h-5 w-5 text-[#9c4a11]" />
+              <QrCode className="h-5 w-5 text-[var(--bb-primary)]" />
               <h2 className="text-lg font-bold">Customer Table QR Link Builder</h2>
             </div>
             <div className="flex flex-col sm:flex-row gap-3 items-end">
@@ -336,10 +336,10 @@ export function OwnerSettingsPage() {
         </>
       )}
 
-      <section className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-5 flex items-center justify-between gap-4 shadow-xs">
+      <section className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-5 flex items-center justify-between gap-4 shadow-[var(--shadow-card)]">
         <div>
           <h2 className="font-bold text-base">Account Password</h2>
-          <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">
+          <p className="text-xs text-[var(--text-muted)]">
             Change your owner login password.
           </p>
         </div>

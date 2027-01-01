@@ -82,8 +82,8 @@ function AppBootstrap() {
 
   if (waitingForPortalSync) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#fcf9f4] dark:bg-[#16100c] p-6">
-        <div className="w-full max-w-md space-y-4 rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-6">
+      <div className="min-h-screen flex items-center justify-center bg-[var(--surface-bg)] p-6">
+        <div className="w-full max-w-md space-y-4 rounded-[var(--radius-card)] border border-[var(--surface-border)] bg-[var(--surface-card)] p-6 shadow-[var(--shadow-card)]">
           <Skeleton className="h-6 w-1/2" />
           <Skeleton className="h-10 w-full" />
         </div>
@@ -103,9 +103,9 @@ export default function App() {
         toastOptions={{
           duration: 3500,
           style: {
-            borderRadius: '14px',
-            background: '#27160c',
-            color: '#fcf9f4',
+            borderRadius: '10px',
+            background: '#111827',
+            color: '#F7F9FA',
             fontSize: '14px',
           },
         }}

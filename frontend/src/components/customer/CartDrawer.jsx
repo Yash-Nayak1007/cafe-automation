@@ -93,29 +93,31 @@ export function CartDrawer({ open, onClose, cafeId, currency = 'INR' }) {
               </div>
             ) : quote ? (
               <div className="space-y-1.5 text-sm">
-                <div className="flex justify-between text-[#6d472c] dark:text-[#d6c2b0]">
+                <div className="flex justify-between text-[var(--text-secondary)]">
                   <span>Subtotal</span>
-                  <span>{formatCurrency(quote.subtotal, quoteCurrency)}</span>
+                  <span className="tabular-nums">{formatCurrency(quote.subtotal, quoteCurrency)}</span>
                 </div>
                 {Number(quote.discount_amount) > 0 && (
-                  <div className="flex justify-between text-[#15803d] dark:text-[#86efac] font-medium">
+                  <div className="flex justify-between text-[#16a34a] font-medium">
                     <span>Promo ({quote.discount_code})</span>
-                    <span>-{formatCurrency(quote.discount_amount, quoteCurrency)}</span>
+                    <span className="tabular-nums">
+                      -{formatCurrency(quote.discount_amount, quoteCurrency)}
+                    </span>
                   </div>
                 )}
-                <div className="flex justify-between text-[#6d472c] dark:text-[#d6c2b0]">
+                <div className="flex justify-between text-[var(--text-secondary)]">
                   <span>Tax ({quote.tax_percent}%)</span>
-                  <span>{formatCurrency(quote.tax, quoteCurrency)}</span>
+                  <span className="tabular-nums">{formatCurrency(quote.tax, quoteCurrency)}</span>
                 </div>
-                <div className="flex justify-between border-t border-[#e5d5c1] dark:border-[#433227] pt-2 text-base font-bold text-[#27160c] dark:text-[#f6efe4]">
+                <div className="flex justify-between border-t border-[var(--surface-border)] pt-2 text-base font-bold text-[var(--text-primary)]">
                   <span>Total</span>
-                  <span>{formatCurrency(quote.total, quoteCurrency)}</span>
+                  <span className="tabular-nums">{formatCurrency(quote.total, quoteCurrency)}</span>
                 </div>
               </div>
             ) : null}
 
             <div className="flex items-center gap-2">
-              <Button variant="ghost" size="md" onClick={clearCart}>
+              <Button variant="secondary" size="md" onClick={clearCart}>
                 Clear
               </Button>
               <Button
@@ -154,33 +156,33 @@ export function CartDrawer({ open, onClose, cafeId, currency = 'INR' }) {
               return (
                 <div
                   key={entry.lineKey}
-                  className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-[#fcf9f4] dark:bg-[#1a130e] p-3.5 space-y-2.5"
+                  className="rounded-[var(--radius-card)] border border-[var(--surface-border)] bg-[var(--surface-bg)] p-3.5 space-y-2.5"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <span
                           className={`inline-block h-2.5 w-2.5 rounded-full shrink-0 ${
-                            entry.is_veg ? 'bg-[#15803d]' : 'bg-[#b91c1c]'
+                            entry.is_veg ? 'bg-[#16a34a]' : 'bg-[#dc2626]'
                           }`}
                           aria-hidden="true"
                         />
-                        <p className="font-bold text-sm text-[#27160c] dark:text-[#f6efe4] truncate">
+                        <p className="font-bold text-sm text-[var(--text-primary)] truncate">
                           {entry.item_name}
                         </p>
                       </div>
                       {entry.variant_label && (
-                        <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0] mt-0.5">
+                        <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                           Variant: {entry.variant_label}
                         </p>
                       )}
                       {entry.addon_names?.length > 0 && (
-                        <p className="text-xs text-[#845a3a] dark:text-[#bc9e82] mt-0.5">
+                        <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                           Add-ons: {entry.addon_names.join(', ')}
                         </p>
                       )}
                       {entry.notes && (
-                        <p className="text-xs italic text-[#845a3a] dark:text-[#bc9e82] mt-0.5">
+                        <p className="text-xs italic text-[var(--bb-primary)] mt-0.5">
                           Note: “{entry.notes}”
                         </p>
                       )}
@@ -189,36 +191,36 @@ export function CartDrawer({ open, onClose, cafeId, currency = 'INR' }) {
                       type="button"
                       onClick={() => removeItem(entry.lineKey)}
                       aria-label={`Remove ${entry.item_name}`}
-                      className="rounded-lg p-1.5 text-[#845a3a] hover:bg-[#fee2e2] hover:text-[#b91c1c] dark:hover:bg-[#3c1518] cursor-pointer"
+                      className="rounded-[8px] p-1.5 text-[var(--text-muted)] hover:bg-[#fee2e2] hover:text-[#dc2626] cursor-pointer"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
 
                   <div className="flex items-center justify-between gap-3">
-                    <div className="inline-flex items-center rounded-xl border border-[#dbc2a3] dark:border-[#433227] bg-white dark:bg-[#221913]">
+                    <div className="inline-flex items-center rounded-[var(--radius-control)] border border-[var(--surface-border-strong)] bg-[var(--surface-card)]">
                       <button
                         type="button"
                         onClick={() => updateQuantity(entry.lineKey, entry.quantity - 1)}
                         aria-label="Decrease item quantity"
-                        className="p-2 text-[#553520] dark:text-[#ebdcca] hover:bg-[#f6efe4] dark:hover:bg-[#2d2119] rounded-l-xl cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
+                        className="p-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] rounded-l-[9px] cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
                       >
                         <Minus className="h-3.5 w-3.5" />
                       </button>
-                      <span className="px-2.5 text-xs font-bold min-w-[2rem] text-center">
+                      <span className="px-2.5 text-xs font-bold min-w-[2rem] text-center tabular-nums">
                         {entry.quantity}
                       </span>
                       <button
                         type="button"
                         onClick={() => updateQuantity(entry.lineKey, entry.quantity + 1)}
                         aria-label="Increase item quantity"
-                        className="p-2 text-[#553520] dark:text-[#ebdcca] hover:bg-[#f6efe4] dark:hover:bg-[#2d2119] rounded-r-xl cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
+                        className="p-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] rounded-r-[9px] cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
                       >
                         <Plus className="h-3.5 w-3.5" />
                       </button>
                     </div>
 
-                    <span className="text-sm font-bold text-[#27160c] dark:text-[#f6efe4]">
+                    <span className="text-sm font-bold text-[var(--text-primary)] tabular-nums">
                       {quotedLine
                         ? formatCurrency(quotedLine.line_total, quoteCurrency)
                         : '—'}
@@ -231,9 +233,9 @@ export function CartDrawer({ open, onClose, cafeId, currency = 'INR' }) {
 
           <form
             onSubmit={handleApplyPromo}
-            className="space-y-2 pt-2 border-t border-[#e5d5c1] dark:border-[#433227]"
+            className="space-y-2 pt-2 border-t border-[var(--surface-border)]"
           >
-            <label className="block text-xs font-bold uppercase tracking-wider text-[#6d472c] dark:text-[#d6c2b0]">
+            <label className="block text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
               Promo Code
             </label>
             <div className="flex gap-2">
@@ -267,7 +269,7 @@ export function CartDrawer({ open, onClose, cafeId, currency = 'INR' }) {
           {quoteError && (
             <div
               role="alert"
-              className="rounded-xl border border-[#fca5a5] bg-[#fef2f2] dark:border-[#7f1d1d] dark:bg-[#3c1518] p-3 text-xs font-medium text-[#991b1b] dark:text-[#fca5a5] flex items-start justify-between gap-2"
+              className="rounded-[var(--radius-control)] border border-[#fecaca] bg-[#fef2f2] dark:border-[#7f1d1d] dark:bg-[#3b1518] p-3 text-xs font-medium text-[#b91c1c] dark:text-[#fca5a5] flex items-start justify-between gap-2"
             >
               <span>{quoteError}</span>
               {discountCode && (

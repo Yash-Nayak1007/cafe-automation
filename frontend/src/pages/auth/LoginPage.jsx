@@ -3,7 +3,7 @@ import { ArrowRight, Coffee, Lock } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { authApi } from '../../api'
-import { Button, Input, ThemeToggle } from '../../components'
+import { Badge, Button, Input, ThemeToggle } from '../../components'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { readPortalSession, useAuthStore } from '../../store/authStore'
 import { parseApiError } from '../../utils/apiErrors'
@@ -23,12 +23,12 @@ const PORTAL_COPY = {
   owner: {
     badge: 'Owner Portal',
     heading: 'Cafe Owner Sign In',
-    subtitle: 'Manage cafe analytics, menus, discounts, QR tables, and staff.',
+    subtitle: 'Manage POS register, analytics, menus, discounts, QR tables, and staff.',
   },
   manager: {
     badge: 'Manager Portal',
     heading: 'Cafe Manager Sign In',
-    subtitle: 'Manage live orders, shifts, menu availability, and roster.',
+    subtitle: 'Manage POS orders, shifts, menu availability, and staff roster.',
   },
   stall: {
     badge: 'Food Court Stall',
@@ -51,7 +51,7 @@ export function LoginPage({ portal = null }) {
   const portalCfg = getPortalConfig(portal)
   const copy = PORTAL_COPY[portal] || {
     badge: 'Team Portal Access',
-    heading: 'Sign in to your cafe',
+    heading: 'Sign in to Bite Byte',
     subtitle: 'Owners, managers, stall teams, and platform staff sign in here.',
   }
 
@@ -66,8 +66,6 @@ export function LoginPage({ portal = null }) {
   const [formError, setFormError] = useState('')
   const [fieldErrors, setFieldErrors] = useState({})
 
-  // Only redirect away from a portal-specific login page when THIS exact portal
-  // already has a verified matching session. Never redirect based on another portal.
   if (portal && !isHydrating) {
     const existing = readPortalSession(portal)
     if (existing.token && isUserAllowedForPortal(portal, existing.user, existing.cafe)) {
@@ -124,18 +122,21 @@ export function LoginPage({ portal = null }) {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#fcf9f4] dark:bg-[#16100c] text-[#27160c] dark:text-[#f6efe4]">
+    <div className="min-h-screen flex flex-col bg-[var(--surface-bg)] text-[var(--text-primary)]">
       <header className="flex items-center justify-between px-6 py-4 max-w-6xl w-full mx-auto">
         <Link to="/" className="flex items-center gap-2.5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#9c4a11] text-white">
+          <div className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-[var(--bb-primary)] text-white shadow-xs">
             <Coffee className="h-5 w-5" aria-hidden="true" />
           </div>
-          <span className="font-bold text-lg">Cafe Automation</span>
+          <div>
+            <span className="font-bold text-lg text-[var(--text-primary)]">Bite Byte</span>
+            <p className="text-[11px] text-[var(--text-secondary)]">bitebyte.in</p>
+          </div>
         </Link>
         <div className="flex items-center gap-3">
           <Link
             to="/"
-            className="text-sm font-semibold text-[#6d472c] hover:text-[#9c4a11] dark:text-[#d6c2b0]"
+            className="text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--bb-primary)]"
           >
             Customer Cafes
           </Link>
@@ -144,20 +145,20 @@ export function LoginPage({ portal = null }) {
       </header>
 
       <main className="flex-1 flex items-center justify-center px-4 py-8">
-        <div className="w-full max-w-md rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-6 sm:p-8 shadow-lg">
+        <div className="w-full max-w-md rounded-[var(--radius-card)] border border-[var(--surface-border)] bg-[var(--surface-card)] p-6 sm:p-8 shadow-[var(--shadow-elevated)]">
           <div className="mb-6">
-            <div className="inline-flex items-center gap-2 rounded-full bg-[#f6efe4] dark:bg-[#2d2119] px-3 py-1 text-xs font-semibold text-[#9c4a11] dark:text-[#fdba74]">
+            <Badge tone="accent">
               <Lock className="h-3.5 w-3.5" aria-hidden="true" />
               {copy.badge}
-            </div>
+            </Badge>
             <h1 className="mt-3 text-2xl font-bold tracking-tight">{copy.heading}</h1>
-            <p className="mt-1 text-sm text-[#6d472c] dark:text-[#d6c2b0]">{copy.subtitle}</p>
+            <p className="mt-1 text-sm text-[var(--text-secondary)]">{copy.subtitle}</p>
           </div>
 
           {formError && (
             <div
               role="alert"
-              className="mb-4 rounded-xl border border-[#fca5a5] bg-[#fef2f2] dark:border-[#7f1d1d] dark:bg-[#3c1518] px-4 py-3 text-sm font-medium text-[#991b1b] dark:text-[#fca5a5]"
+              className="mb-4 rounded-[var(--radius-control)] border border-[#fecaca] bg-[#fef2f2] dark:border-[#7f1d1d] dark:bg-[#3b1518] px-4 py-3 text-sm font-medium text-[#b91c1c] dark:text-[#fca5a5]"
             >
               {formError}
             </div>
@@ -169,7 +170,7 @@ export function LoginPage({ portal = null }) {
               type="email"
               name="email"
               autoComplete="email"
-              placeholder="name@yourcafe.com"
+              placeholder="name@bitebyte.in"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               error={fieldErrors.email}
@@ -199,25 +200,45 @@ export function LoginPage({ portal = null }) {
             </Button>
           </form>
 
-          <div className="mt-6 pt-5 border-t border-[#e5d5c1] dark:border-[#433227] space-y-2 text-center">
-            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-[#845a3a] dark:text-[#bc9e82]">
-              <Link to="/owner/login" className="hover:underline">Owner</Link>
+          <div className="mt-6 pt-5 border-t border-[var(--surface-border)] space-y-2 text-center">
+            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-[var(--text-secondary)]">
+              <Link to="/owner/login" className="hover:text-[var(--bb-primary)] hover:underline">
+                Owner
+              </Link>
               <span>•</span>
-              <Link to="/stall/login" className="hover:underline">Stall</Link>
+              <Link to="/stall/login" className="hover:text-[var(--bb-primary)] hover:underline">
+                Stall
+              </Link>
               <span>•</span>
-              <Link to="/manager/login" className="hover:underline">Manager</Link>
+              <Link to="/manager/login" className="hover:text-[var(--bb-primary)] hover:underline">
+                Manager
+              </Link>
               <span>•</span>
-              <Link to="/foodcourt/manage/login" className="hover:underline">Food Court</Link>
+              <Link to="/kitchen/login" className="hover:text-[var(--bb-primary)] hover:underline">
+                Kitchen
+              </Link>
               <span>•</span>
-              <Link to="/superadmin/login" className="hover:underline">Super Admin</Link>
+              <Link
+                to="/foodcourt/manage/login"
+                className="hover:text-[var(--bb-primary)] hover:underline"
+              >
+                Food Court
+              </Link>
+              <span>•</span>
+              <Link
+                to="/superadmin/login"
+                className="hover:text-[var(--bb-primary)] hover:underline"
+              >
+                Super Admin
+              </Link>
             </div>
-            <p className="text-sm text-[#6d472c] dark:text-[#d6c2b0]">
+            <p className="text-sm text-[var(--text-secondary)]">
               Opening a new cafe?{' '}
               <Link
                 to="/register"
-                className="font-bold text-[#9c4a11] hover:underline dark:text-[#fdba74]"
+                className="font-bold text-[var(--bb-primary)] hover:underline"
               >
-                Register Cafe & Owner
+                Register Cafe &amp; Owner
               </Link>
             </p>
           </div>

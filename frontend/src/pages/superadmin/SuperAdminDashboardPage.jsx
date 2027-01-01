@@ -82,7 +82,7 @@ export function SuperAdminDashboardPage() {
       render: (r) => (
         <div>
           <p className="font-bold">{r.name}</p>
-          <p className="text-xs font-mono text-[#845a3a] dark:text-[#bc9e82]">/{r.slug}</p>
+          <p className="text-xs font-mono text-[var(--text-muted)]">/{r.slug}</p>
         </div>
       ),
     },
@@ -105,7 +105,7 @@ export function SuperAdminDashboardPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Platform Analytics</h1>
-          <p className="text-sm text-[#6d472c] dark:text-[#d6c2b0]">
+          <p className="text-sm text-[var(--text-muted)]">
             MRR, SaaS subscriptions, GMV, trial conversion, and commission metrics across all tenants.
           </p>
         </div>
@@ -150,9 +150,9 @@ export function SuperAdminDashboardPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <section className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-5 space-y-4 shadow-xs">
+        <section className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-5 space-y-4 shadow-[var(--shadow-card)]">
           <div className="flex items-center gap-2">
-            <Activity className="h-5 w-5 text-[#9c4a11]" />
+            <Activity className="h-5 w-5 text-[var(--bb-primary)]" />
             <h2 className="text-lg font-bold">MRR by Subscription Plan</h2>
           </div>
           {revenueByPlan.length === 0 ? (
@@ -161,18 +161,18 @@ export function SuperAdminDashboardPage() {
             <div className="h-68 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={revenueByPlan} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e5d5c1" opacity={0.5} />
-                  <XAxis dataKey="plan_name" tick={{ fontSize: 12, fill: '#845a3a' }} />
-                  <YAxis tick={{ fontSize: 12, fill: '#845a3a' }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e4e9ec" opacity={0.7} />
+                  <XAxis dataKey="plan_name" tick={{ fontSize: 12, fill: '#64748b' }} />
+                  <YAxis tick={{ fontSize: 12, fill: '#64748b' }} />
                   <Tooltip formatter={(val) => [formatCurrency(val), 'MRR']} />
-                  <Bar dataKey="mrr" fill="#9c4a11" radius={[8, 8, 0, 0]} />
+                  <Bar dataKey="mrr" fill="#2a9d9f" radius={[8, 8, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
           )}
         </section>
 
-        <section className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-5 space-y-4 shadow-xs">
+        <section className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-5 space-y-4 shadow-[var(--shadow-card)]">
           <h2 className="text-lg font-bold">Subscription Lifecycle Summary</h2>
           <div className="grid grid-cols-2 gap-3 text-sm">
             {[
@@ -183,7 +183,7 @@ export function SuperAdminDashboardPage() {
             ].map((item) => (
               <div
                 key={item.label}
-                className="rounded-xl border border-[#efe5d8] dark:border-[#362820] bg-[#fcf9f4] dark:bg-[#1a130e] p-4 flex items-center justify-between"
+                className="rounded-[10px] border border-[var(--surface-border)] bg-[var(--surface-bg)] p-4 flex items-center justify-between"
               >
                 <span className="font-semibold">{item.label}</span>
                 <Badge tone={item.tone}>{item.value}</Badge>

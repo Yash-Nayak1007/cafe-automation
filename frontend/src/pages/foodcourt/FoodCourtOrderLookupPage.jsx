@@ -67,10 +67,10 @@ export function FoodCourtOrderLookupPage() {
 
   return (
     <div className="space-y-6">
-      <section className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-5 sm:p-6 shadow-xs space-y-4">
+      <section className="rounded-[var(--radius-card)] border border-[var(--surface-border)] bg-[var(--surface-card)] p-5 sm:p-6 shadow-[var(--shadow-card)] space-y-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold">Track Your Food Court Order</h1>
-          <p className="text-sm text-[#6d472c] dark:text-[#d6c2b0]">
+          <p className="text-sm text-[var(--text-secondary)]">
             Look up combined orders at {foodCourt?.name} using your phone or table number.
           </p>
         </div>
@@ -150,7 +150,7 @@ function FcOrderRow({ foodCourtId, order }) {
   const currency = order.sub_orders?.[0]?.currency || 'INR'
 
   return (
-    <div className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+    <div className="rounded-[var(--radius-card)] border border-[var(--surface-border)] bg-[var(--surface-card)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-[var(--shadow-card)]">
       <div className="space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-bold text-base">#FC-{order.fc_order_id}</span>
@@ -159,7 +159,7 @@ function FcOrderRow({ foodCourtId, order }) {
           </Badge>
           <Badge tone={payMeta.tone}>{payMeta.label}</Badge>
         </div>
-        <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">
+        <p className="text-xs text-[var(--text-secondary)]">
           {order.table_no ? `Table ${order.table_no} • ` : ''}
           {order.sub_orders?.length || 0} stall(s) • {formatDateTime(order.created_at)}
         </p>

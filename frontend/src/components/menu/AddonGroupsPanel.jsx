@@ -184,7 +184,7 @@ export function AddonGroupsPanel({ addonGroups, roleApi, currency = 'INR', onCha
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold">Add-on Groups ({addonGroups.length})</h2>
-          <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">
+          <p className="text-xs text-[var(--text-muted)]">
             Create option groups (e.g. Milk Choice, Extra Shots) and attach them to menu items.
           </p>
         </div>
@@ -205,7 +205,7 @@ export function AddonGroupsPanel({ addonGroups, roleApi, currency = 'INR', onCha
           {addonGroups.map((group) => (
             <div
               key={group.group_id}
-              className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-4 space-y-4 shadow-xs"
+              className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-4 space-y-4 shadow-[var(--shadow-card)]"
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -215,7 +215,7 @@ export function AddonGroupsPanel({ addonGroups, roleApi, currency = 'INR', onCha
                       Select {group.min_select}–{group.max_select}
                     </Badge>
                   </div>
-                  <p className="text-xs text-[#845a3a] dark:text-[#bc9e82]">
+                  <p className="text-xs text-[var(--text-muted)]">
                     {group.addons?.length || 0} option(s)
                   </p>
                 </div>
@@ -250,7 +250,7 @@ export function AddonGroupsPanel({ addonGroups, roleApi, currency = 'INR', onCha
               </div>
 
               {(group.addons || []).length === 0 ? (
-                <p className="text-xs text-[#845a3a] dark:text-[#bc9e82] py-2">
+                <p className="text-xs text-[var(--text-muted)] py-2">
                   No add-ons in this group yet.
                 </p>
               ) : (
@@ -258,11 +258,11 @@ export function AddonGroupsPanel({ addonGroups, roleApi, currency = 'INR', onCha
                   {group.addons.map((addon) => (
                     <div
                       key={addon.addon_id}
-                      className="flex items-center justify-between gap-2 rounded-xl border border-[#efe5d8] dark:border-[#362820] bg-[#fcf9f4] dark:bg-[#1a130e] px-3 py-2"
+                      className="flex items-center justify-between gap-2 rounded-[10px] border border-[var(--surface-border)] bg-[var(--surface-bg)] px-3 py-2"
                     >
                       <div className="min-w-0">
                         <p className="text-sm font-semibold truncate">{addon.name}</p>
-                        <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">
+                        <p className="text-xs text-[var(--text-muted)]">
                           +{formatCurrency(addon.price, currency)}
                         </p>
                       </div>
@@ -407,7 +407,7 @@ export function AddonGroupsPanel({ addonGroups, roleApi, currency = 'INR', onCha
               type="checkbox"
               checked={addonForm.is_available}
               onChange={(e) => setAddonForm((f) => ({ ...f, is_available: e.target.checked }))}
-              className="h-4 w-4 accent-[#9c4a11]"
+              className="h-4 w-4 accent-[var(--bb-primary)]"
             />
             Currently in stock
           </label>

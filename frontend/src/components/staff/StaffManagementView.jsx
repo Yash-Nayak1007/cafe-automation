@@ -199,7 +199,7 @@ export function StaffManagementView({ mode = 'manager' }) {
       render: (u) => (
         <div>
           <p className="font-bold">{u.name}</p>
-          <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">{u.email}</p>
+          <p className="text-xs text-[var(--text-muted)]">{u.email}</p>
         </div>
       ),
     },
@@ -225,7 +225,7 @@ export function StaffManagementView({ mode = 'manager' }) {
       key: 'created_at',
       header: 'Joined',
       render: (u) => (
-        <span className="text-xs text-[#845a3a] dark:text-[#bc9e82]">
+        <span className="text-xs text-[var(--text-muted)]">
           {formatDateTime(u.created_at)}
         </span>
       ),
@@ -239,7 +239,7 @@ export function StaffManagementView({ mode = 'manager' }) {
         if (!isOwnerMode) {
           if (u.role !== 'staff') {
             return (
-              <span className="text-xs text-[#845a3a] dark:text-[#bc9e82]">
+              <span className="text-xs text-[var(--text-muted)]">
                 Owner managed
               </span>
             )
@@ -295,7 +295,7 @@ export function StaffManagementView({ mode = 'manager' }) {
           <h1 className="text-2xl font-bold tracking-tight">
             {isOwnerMode ? 'Staff & Role Management' : 'Staff Roster'}
           </h1>
-          <p className="text-sm text-[#6d472c] dark:text-[#d6c2b0]">
+          <p className="text-sm text-[var(--text-muted)]">
             {isOwnerMode
               ? 'Create, edit, activate, or remove owners, managers, and kitchen staff.'
               : 'Read-only directory with activate/deactivate controls for staff accounts.'}
@@ -309,10 +309,10 @@ export function StaffManagementView({ mode = 'manager' }) {
         )}
       </div>
 
-      <div className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="relative">
           <Search
-            className="h-4 w-4 text-[#845a3a] absolute left-3.5 top-1/2 -translate-y-1/2"
+            className="h-4 w-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2"
             aria-hidden="true"
           />
           <input
@@ -324,7 +324,7 @@ export function StaffManagementView({ mode = 'manager' }) {
             }}
             placeholder="Search by name or email..."
             aria-label="Search staff"
-            className="w-full rounded-xl border border-[#dbc2a3] dark:border-[#433227] bg-[#fcf9f4] dark:bg-[#1a130e] pl-10 pr-4 py-2 text-sm min-h-[42px]"
+            className="w-full rounded-[10px] border border-[var(--surface-border)] bg-[var(--surface-bg)] text-[var(--text-primary)] pl-10 pr-4 py-2 text-sm min-h-[42px] focus:border-[var(--bb-primary)] focus:outline-none"
           />
         </div>
         <Select
@@ -450,7 +450,7 @@ export function StaffManagementView({ mode = 'manager' }) {
                   checked={form.is_active}
                   disabled={Boolean(editing && isProtectedLastOwner(editing))}
                   onChange={(e) => setForm((f) => ({ ...f, is_active: e.target.checked }))}
-                  className="h-4 w-4 accent-[#9c4a11]"
+                  className="h-4 w-4 accent-[var(--bb-primary)]"
                 />
                 Account is active
               </label>

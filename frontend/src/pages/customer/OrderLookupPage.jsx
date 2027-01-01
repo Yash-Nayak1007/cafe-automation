@@ -34,7 +34,6 @@ export function OrderLookupPage() {
 
   const currency = cafe?.currency || 'INR'
 
-  // Load any recently placed order IDs saved in browser storage
   useEffect(() => {
     const ids = loadRecentOrderIds(cafeId)
     if (ids.length === 0) return undefined
@@ -82,10 +81,10 @@ export function OrderLookupPage() {
 
   return (
     <div className="space-y-6">
-      <section className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-5 sm:p-6 shadow-xs space-y-4">
+      <section className="rounded-[var(--radius-card)] border border-[var(--surface-border)] bg-[var(--surface-card)] p-5 sm:p-6 shadow-[var(--shadow-card)] space-y-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold">Track Your Order</h1>
-          <p className="text-sm text-[#6d472c] dark:text-[#d6c2b0]">
+          <p className="text-sm text-[var(--text-secondary)]">
             Look up orders at {cafe?.name} using your phone number or table number.
           </p>
         </div>
@@ -119,8 +118,8 @@ export function OrderLookupPage() {
 
       {loading && (
         <div className="space-y-3">
-          <Skeleton className="h-24 w-full rounded-2xl" />
-          <Skeleton className="h-24 w-full rounded-2xl" />
+          <Skeleton className="h-24 w-full rounded-[12px]" />
+          <Skeleton className="h-24 w-full rounded-[12px]" />
         </div>
       )}
 
@@ -175,11 +174,11 @@ function OrderSummaryRow({ outletBase, order, currency }) {
   }
 
   return (
-    <div className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+    <div className="rounded-[var(--radius-card)] border border-[var(--surface-border)] bg-[var(--surface-card)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-[var(--shadow-card)]">
       <div className="space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           {order.token_label && (
-            <span className="rounded-lg bg-[#27160c] text-white px-2 py-0.5 text-xs font-black">
+            <span className="rounded-[8px] bg-[var(--bb-primary)] text-white px-2.5 py-0.5 text-xs font-extrabold">
               {order.token_label}
             </span>
           )}
@@ -189,14 +188,14 @@ function OrderSummaryRow({ outletBase, order, currency }) {
           </Badge>
           <Badge tone={payMeta.tone}>{payMeta.label}</Badge>
         </div>
-        <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">
+        <p className="text-xs text-[var(--text-secondary)]">
           {order.table_no ? `Table ${order.table_no} • ` : ''}
           {formatDateTime(order.created_at)} • {order.items?.length || 0} item(s)
         </p>
       </div>
 
       <div className="flex items-center justify-between sm:justify-end gap-3">
-        <span className="font-bold text-base">{formatCurrency(order.total, currency)}</span>
+        <span className="font-bold text-base tabular-nums">{formatCurrency(order.total, currency)}</span>
         <Link to={`${outletBase}/orders/${order.order_id}/bill`}>
           <Button variant="outline" size="sm" leftIcon={<Receipt className="h-4 w-4" />}>
             Bill

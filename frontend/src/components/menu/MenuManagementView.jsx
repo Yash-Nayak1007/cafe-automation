@@ -51,7 +51,7 @@ export function MenuManagementView({ roleApi }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Menu Management</h1>
-          <p className="text-sm text-[#6d472c] dark:text-[#d6c2b0]">
+          <p className="text-sm text-[var(--text-muted)]">
             Organize categories, dishes, pricing variants, and add-on groups.
           </p>
         </div>
@@ -66,7 +66,7 @@ export function MenuManagementView({ roleApi }) {
         </Button>
       </div>
 
-      <div className="flex flex-wrap gap-2 border-b border-[#e5d5c1] dark:border-[#433227] pb-3">
+      <div className="flex flex-wrap gap-2 border-b border-[var(--surface-border)] pb-3">
         {[
           { id: 'items', label: `Menu Items (${menuItems.length})` },
           { id: 'categories', label: `Categories & Order (${categories.length})` },
@@ -78,8 +78,8 @@ export function MenuManagementView({ roleApi }) {
             onClick={() => setTab(t.id)}
             className={`rounded-xl px-4 py-2 text-sm font-bold min-h-[40px] cursor-pointer ${
               tab === t.id
-                ? 'bg-[#9c4a11] text-white dark:bg-[#b85d19]'
-                : 'bg-[#f6efe4] text-[#553520] hover:bg-[#ebdcca] dark:bg-[#2d2119] dark:text-[#ebdcca]'
+                ? 'bg-[var(--bb-primary)] text-white shadow-xs'
+                : 'bg-[var(--surface-card)] text-[var(--text-secondary)] border border-[var(--surface-border)] hover:bg-[var(--bb-primary-soft)] hover:text-[var(--bb-primary)]'
             }`}
           >
             {t.label}

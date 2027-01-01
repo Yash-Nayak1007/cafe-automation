@@ -149,7 +149,7 @@ export function FcManagerStallsPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Stalls Directory</h1>
-          <p className="text-sm text-[#6d472c] dark:text-[#d6c2b0]">
+          <p className="text-sm text-[var(--text-muted)]">
             Manage participating kitchens, cuisine tags, logos, and open/closed status.
           </p>
         </div>
@@ -183,7 +183,7 @@ export function FcManagerStallsPage() {
           {stalls.map((stall) => (
             <article
               key={stall.cafe_id}
-              className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-5 flex flex-col justify-between gap-4 shadow-xs"
+              className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-5 flex flex-col justify-between gap-4 shadow-[var(--shadow-card)]"
             >
               <div className="space-y-3">
                 <div className="flex items-start justify-between gap-2">
@@ -192,16 +192,16 @@ export function FcManagerStallsPage() {
                       <img
                         src={stall.logo_url}
                         alt={stall.name}
-                        className="h-11 w-11 rounded-xl object-cover border border-[#e5d5c1]"
+                        className="h-11 w-11 rounded-[10px] object-cover border border-[var(--surface-border)]"
                       />
                     ) : (
-                      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#f6efe4] dark:bg-[#2d2119] text-[#9c4a11] shrink-0">
+                      <div className="flex h-11 w-11 items-center justify-center rounded-[10px] bg-[var(--bb-primary-soft)] text-[var(--bb-primary)] shrink-0">
                         <Store className="h-5 w-5" />
                       </div>
                     )}
                     <div className="min-w-0">
                       <h2 className="font-bold text-base truncate">{stall.name}</h2>
-                      <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0] truncate">
+                      <p className="text-xs text-[var(--text-muted)] truncate">
                         {stall.cuisine || 'General Cafe'}
                       </p>
                     </div>
@@ -211,7 +211,7 @@ export function FcManagerStallsPage() {
                   </Badge>
                 </div>
 
-                <div className="text-xs text-[#6d472c] dark:text-[#d6c2b0] space-y-1">
+                <div className="text-xs text-[var(--text-muted)] space-y-1">
                   <p>
                     Owner: <span className="font-semibold">{stall.owner_name}</span>
                   </p>
@@ -230,7 +230,7 @@ export function FcManagerStallsPage() {
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-[#efe5d8] dark:border-[#362820]">
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-[var(--surface-border)]">
                 <Button
                   variant="secondary"
                   size="sm"
@@ -309,7 +309,7 @@ export function FcManagerStallsPage() {
               type="checkbox"
               checked={assignForm.is_open}
               onChange={(e) => setAssignForm((f) => ({ ...f, is_open: e.target.checked }))}
-              className="h-4 w-4 accent-[#9c4a11]"
+              className="h-4 w-4 accent-[var(--bb-primary)]"
             />
             Stall is currently open for orders
           </label>
@@ -348,7 +348,7 @@ export function FcManagerStallsPage() {
               type="checkbox"
               checked={editForm.is_open}
               onChange={(e) => setEditForm((f) => ({ ...f, is_open: e.target.checked }))}
-              className="h-4 w-4 accent-[#9c4a11]"
+              className="h-4 w-4 accent-[var(--bb-primary)]"
             />
             Stall is open for orders
           </label>

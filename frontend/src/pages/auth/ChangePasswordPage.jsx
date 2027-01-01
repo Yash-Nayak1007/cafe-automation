@@ -3,7 +3,7 @@ import { ArrowLeft, KeyRound } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useNavigate } from 'react-router-dom'
 import { authApi } from '../../api'
-import { Button, Input, ThemeToggle } from '../../components'
+import { Badge, Button, Input, ThemeToggle } from '../../components'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { useAuthStore } from '../../store/authStore'
 import { parseApiError } from '../../utils/apiErrors'
@@ -65,7 +65,7 @@ export function ChangePasswordPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#fcf9f4] dark:bg-[#16100c] text-[#27160c] dark:text-[#f6efe4]">
+    <div className="min-h-screen flex flex-col bg-[var(--surface-bg)] text-[var(--text-primary)]">
       <header className="flex items-center justify-between px-6 py-4 max-w-4xl w-full mx-auto">
         <Button
           variant="outline"
@@ -79,14 +79,14 @@ export function ChangePasswordPage() {
       </header>
 
       <main className="flex-1 flex items-center justify-center px-4 py-8">
-        <div className="w-full max-w-md rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-6 sm:p-8 shadow-lg">
+        <div className="w-full max-w-md rounded-[var(--radius-card)] border border-[var(--surface-border)] bg-[var(--surface-card)] p-6 sm:p-8 shadow-[var(--shadow-elevated)]">
           <div className="mb-6">
-            <div className="inline-flex items-center gap-2 rounded-full bg-[#f6efe4] dark:bg-[#2d2119] px-3 py-1 text-xs font-semibold text-[#9c4a11] dark:text-[#fdba74]">
+            <Badge tone="accent">
               <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
               Account Security
-            </div>
+            </Badge>
             <h1 className="mt-3 text-2xl font-bold tracking-tight">Change Password</h1>
-            <p className="mt-1 text-sm text-[#6d472c] dark:text-[#d6c2b0]">
+            <p className="mt-1 text-sm text-[var(--text-secondary)]">
               Signed in as {user?.email}
             </p>
           </div>
@@ -94,7 +94,7 @@ export function ChangePasswordPage() {
           {formError && (
             <div
               role="alert"
-              className="mb-4 rounded-xl border border-[#fca5a5] bg-[#fef2f2] dark:border-[#7f1d1d] dark:bg-[#3c1518] px-4 py-3 text-sm font-medium text-[#991b1b] dark:text-[#fca5a5]"
+              className="mb-4 rounded-[var(--radius-control)] border border-[#fecaca] bg-[#fef2f2] dark:border-[#7f1d1d] dark:bg-[#3b1518] px-4 py-3 text-sm font-medium text-[#b91c1c] dark:text-[#fca5a5]"
             >
               {formError}
             </div>

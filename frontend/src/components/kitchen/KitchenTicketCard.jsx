@@ -18,7 +18,7 @@ function getElapsedStyle(minutes) {
   }
   return {
     badge: 'bg-[#dcfce7] text-[#166534] border-[#86efac] dark:bg-[#143522] dark:text-[#86efac] dark:border-[#166534]',
-    border: 'border-[#e5d5c1] dark:border-[#433227]',
+    border: 'border-[var(--surface-border)]',
   }
 }
 
@@ -52,32 +52,32 @@ export function KitchenTicketCard({
 
   return (
     <article
-      className={`flex flex-col justify-between rounded-2xl border-2 bg-white dark:bg-[#221913] shadow-sm overflow-hidden transition-all ${
+      className={`flex flex-col justify-between rounded-[12px] border-2 bg-[var(--surface-card)] shadow-[var(--shadow-card)] overflow-hidden transition-all ${
         isNew
-          ? 'border-[#b85d19] ring-4 ring-[#b85d19]/30'
+          ? 'border-[var(--bb-primary)] ring-4 ring-[var(--bb-primary)]/25'
           : elapsedStyle.border
       }`}
     >
       {/* Ticket Header */}
-      <div className="p-4 border-b border-[#efe5d8] dark:border-[#362820] bg-[#fcf9f4] dark:bg-[#1b130e] space-y-2">
+      <div className="p-4 border-b border-[var(--surface-border)] bg-[var(--surface-bg)]/70 space-y-2">
         <div className="flex items-start justify-between gap-2">
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xl font-black tracking-tight text-[#27160c] dark:text-[#f6efe4]">
+              <span className="text-xl font-black tracking-tight text-[var(--text-primary)]">
                 #{order.order_id}
               </span>
-              <span className="rounded-lg bg-[#27160c] dark:bg-[#f6efe4] text-white dark:text-[#27160c] px-2.5 py-0.5 text-sm font-bold">
+              <span className="rounded-[8px] bg-[var(--bb-primary)] text-white px-2.5 py-0.5 text-sm font-bold">
                 {order.table_no ? `Table ${order.table_no}` : 'Counter'}
               </span>
               {isNew && <Badge tone="accent">NEW</Badge>}
             </div>
-            <p className="mt-1 text-xs font-medium text-[#6d472c] dark:text-[#d6c2b0]">
+            <p className="mt-1 text-xs font-medium text-[var(--text-muted)]">
               {order.customer_name || 'Guest'} • {formatTime(order.created_at)}
             </p>
           </div>
 
           <div
-            className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 text-xs font-bold shrink-0 ${elapsedStyle.badge}`}
+            className={`inline-flex items-center gap-1 rounded-[10px] border px-2.5 py-1 text-xs font-bold shrink-0 ${elapsedStyle.badge}`}
             title={`Elapsed ${elapsedMin} minute(s)`}
           >
             <Clock className="h-3.5 w-3.5" aria-hidden="true" />
@@ -98,18 +98,18 @@ export function KitchenTicketCard({
         {(order.items || []).map((item) => (
           <div
             key={item.order_item_id}
-            className="rounded-xl bg-[#fcf9f4] dark:bg-[#1a130e] border border-[#efe5d8] dark:border-[#362820] p-3 space-y-1"
+            className="rounded-[10px] bg-[var(--surface-bg)] border border-[var(--surface-border)] p-3 space-y-1"
           >
             <div className="flex items-start gap-2.5">
-              <span className="inline-flex h-7 min-w-[28px] items-center justify-center rounded-lg bg-[#9c4a11] text-white text-sm font-extrabold px-1.5 shrink-0">
+              <span className="inline-flex h-7 min-w-[28px] items-center justify-center rounded-[8px] bg-[var(--bb-primary)] text-white text-sm font-extrabold px-1.5 shrink-0">
                 {item.quantity}
               </span>
               <div className="min-w-0">
-                <p className="font-bold text-base leading-snug text-[#27160c] dark:text-[#f6efe4]">
+                <p className="font-bold text-base leading-snug text-[var(--text-primary)]">
                   {item.item_name_snapshot}
                 </p>
                 {item.variant_snapshot && (
-                  <p className="text-xs font-semibold text-[#9c4a11] dark:text-[#fdba74]">
+                  <p className="text-xs font-semibold text-[var(--bb-primary)]">
                     {item.variant_snapshot}
                   </p>
                 )}
@@ -117,7 +117,7 @@ export function KitchenTicketCard({
             </div>
 
             {item.addons?.length > 0 && (
-              <ul className="pl-9 space-y-0.5 text-xs font-medium text-[#553520] dark:text-[#ebdcca]">
+              <ul className="pl-9 space-y-0.5 text-xs font-medium text-[var(--text-secondary)]">
                 {item.addons.map((addon) => (
                   <li key={addon.id}>+ {addon.name_snapshot}</li>
                 ))}
@@ -134,7 +134,7 @@ export function KitchenTicketCard({
       </div>
 
       {/* One-Tap Action Footer */}
-      <div className="p-3.5 border-t border-[#efe5d8] dark:border-[#362820] bg-[#fcf9f4] dark:bg-[#1b130e] flex items-center gap-2">
+      <div className="p-3.5 border-t border-[var(--surface-border)] bg-[var(--surface-bg)]/70 flex items-center gap-2">
         {statusMeta.nextStatus && (
           <Button
             className="flex-1"

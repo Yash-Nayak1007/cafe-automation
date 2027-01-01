@@ -19,17 +19,17 @@ export function CustomerLayout({ cafe, children }) {
   const foodCourtUrl = cafe?.food_court_id ? `/fc/${cafe.food_court_id}` : null
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#fcf9f4] dark:bg-[#16100c] text-[#27160c] dark:text-[#f6efe4]">
-      <header className="no-print sticky top-0 z-30 border-b border-[#e5d5c1] dark:border-[#433227] bg-white/90 dark:bg-[#221913]/90 backdrop-blur-md">
+    <div className="min-h-screen flex flex-col bg-[var(--surface-bg)] text-[var(--text-primary)]">
+      <header className="no-print sticky top-0 z-30 border-b border-[var(--surface-border)] bg-[var(--surface-card)]/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-3">
           <Link to={menuLink} className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#9c4a11] text-white shrink-0 shadow-xs">
+            <div className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-[var(--bb-primary)] text-white shrink-0 shadow-xs">
               <Coffee className="h-5 w-5" aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <p className="font-bold text-base leading-tight truncate">
-                  {cafe?.name || 'Cafe Automation'}
+                  {cafe?.name || 'Bite Byte'}
                 </p>
                 {cafeId && isStall && (
                   <Badge tone="accent" className="shrink-0">
@@ -42,28 +42,28 @@ export function CustomerLayout({ cafe, children }) {
                   </Badge>
                 )}
               </div>
-              <p className="text-xs text-[#845a3a] dark:text-[#bc9e82] truncate">
+              <p className="text-xs text-[var(--text-secondary)] truncate">
                 {isStall && cafe?.food_court?.name
                   ? `${cafe.food_court.name}${cafe.cuisine ? ` • ${cafe.cuisine}` : ''}`
-                  : cafe?.address || 'Freshly brewed to order'}
+                  : cafe?.address || 'Freshly prepared via Bite Byte'}
               </p>
             </div>
           </Link>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {isStall && foodCourtUrl && (
               <Link
                 to={foodCourtUrl}
-                className="inline-flex items-center gap-1 rounded-xl border border-[#dbc2a3] dark:border-[#433227] px-2.5 py-2 text-xs font-semibold text-[#9c4a11] hover:bg-[#f6efe4] dark:text-[#fdba74] dark:hover:bg-[#2d2119] min-h-[38px]"
+                className="inline-flex items-center gap-1 rounded-[var(--radius-control)] border border-[var(--bb-primary-border)] bg-[var(--bb-primary-soft)] px-2.5 py-2 text-xs font-semibold text-[var(--bb-primary-active)] hover:bg-[#d5eeee] min-h-[38px]"
               >
-                <Store className="h-3.5 w-3.5" aria-hidden="true" />
+                <Store className="h-3.5 w-3.5 text-[var(--bb-primary)]" aria-hidden="true" />
                 <span className="hidden md:inline">Explore other stalls</span>
                 <ArrowRight className="h-3.5 w-3.5 md:hidden" aria-hidden="true" />
               </Link>
             )}
             <Link
               to="/scan"
-              className="inline-flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold text-[#6d472c] hover:bg-[#f6efe4] dark:text-[#d6c2b0] dark:hover:bg-[#2d2119] min-h-[38px]"
+              className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] px-2.5 py-2 text-xs font-semibold text-[var(--text-secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--text-primary)] min-h-[38px]"
               title="Scan QR Code"
             >
               <QrCode className="h-4 w-4" aria-hidden="true" />
@@ -73,10 +73,10 @@ export function CustomerLayout({ cafe, children }) {
               <>
                 <Link
                   to={menuLink}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold min-h-[38px] ${
+                  className={`inline-flex items-center gap-1.5 rounded-[var(--radius-control)] px-3 py-2 text-xs font-semibold min-h-[38px] ${
                     location.pathname.endsWith('/menu')
-                      ? 'bg-[#f6efe4] text-[#7c390d] dark:bg-[#2d2119] dark:text-[#fdba74]'
-                      : 'text-[#6d472c] hover:bg-[#f6efe4] dark:text-[#d6c2b0] dark:hover:bg-[#2d2119]'
+                      ? 'bg-[var(--bb-primary-soft)] text-[var(--bb-primary-active)]'
+                      : 'text-[var(--text-secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--text-primary)]'
                   }`}
                 >
                   <Coffee className="h-4 w-4" aria-hidden="true" />
@@ -85,10 +85,10 @@ export function CustomerLayout({ cafe, children }) {
                 {lookupLink && (
                   <Link
                     to={lookupLink}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold min-h-[38px] ${
+                    className={`inline-flex items-center gap-1.5 rounded-[var(--radius-control)] px-3 py-2 text-xs font-semibold min-h-[38px] ${
                       location.pathname.includes('/orders')
-                        ? 'bg-[#f6efe4] text-[#7c390d] dark:bg-[#2d2119] dark:text-[#fdba74]'
-                        : 'text-[#6d472c] hover:bg-[#f6efe4] dark:text-[#d6c2b0] dark:hover:bg-[#2d2119]'
+                        ? 'bg-[var(--bb-primary-soft)] text-[var(--bb-primary-active)]'
+                        : 'text-[var(--text-secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     {location.pathname.includes('/bill') ? (
@@ -105,7 +105,7 @@ export function CustomerLayout({ cafe, children }) {
             {!cafeId && (
               <Link
                 to="/login"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#dbc2a3] dark:border-[#433227] px-3 py-2 text-xs font-semibold text-[#553520] dark:text-[#f6efe4] hover:bg-[#f6efe4] dark:hover:bg-[#2d2119] min-h-[38px]"
+                className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--surface-border-strong)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-muted)] min-h-[38px]"
               >
                 <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                 Staff Login

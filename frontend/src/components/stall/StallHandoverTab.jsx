@@ -103,20 +103,20 @@ export function StallHandoverTab({ stall, initialTokenLabel = '', onCompleted })
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-      <section className="lg:col-span-3 rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-5 sm:p-6 space-y-5 shadow-xs">
+      <section className="lg:col-span-3 rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-5 sm:p-6 space-y-5 shadow-[var(--shadow-card)]">
         <div>
           <h2 className="text-lg font-bold flex items-center gap-2">
-            <KeyRound className="h-5 w-5 text-[#9c4a11]" />
+            <KeyRound className="h-5 w-5 text-[var(--bb-primary)]" />
             Verify Token &amp; Pickup Code
           </h2>
-          <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0] mt-1">
+          <p className="text-xs text-[var(--text-muted)] mt-1">
             Ask the customer for the 4-digit pickup code shown on their tracking or bill screen.
           </p>
         </div>
 
         {readyOrders.length > 0 && (
           <div className="space-y-1.5">
-            <p className="text-xs font-bold uppercase tracking-wider text-[#845a3a] dark:text-[#bc9e82]">
+            <p className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
               Ready Tokens ({readyOrders.length})
             </p>
             <div className="flex flex-wrap gap-2">
@@ -129,10 +129,10 @@ export function StallHandoverTab({ stall, initialTokenLabel = '', onCompleted })
                     setVerifiedOrder(null)
                     setVerifyError('')
                   }}
-                  className={`rounded-xl px-3 py-2 text-xs font-bold border min-h-[40px] cursor-pointer ${
+                  className={`rounded-[10px] px-3 py-2 text-xs font-bold border min-h-[40px] cursor-pointer transition-colors ${
                     tokenInput.toUpperCase() === (ord.token_label || '').toUpperCase()
-                      ? 'bg-[#9c4a11] text-white border-[#9c4a11]'
-                      : 'bg-[#fcf9f4] dark:bg-[#1a130e] border-[#dbc2a3] dark:border-[#433227] text-[#27160c] dark:text-[#f6efe4]'
+                      ? 'bg-[var(--bb-primary)] text-white border-[var(--bb-primary)]'
+                      : 'bg-[var(--surface-bg)] border-[var(--surface-border)] text-[var(--text-primary)] hover:border-[var(--bb-primary)]'
                   }`}
                 >
                   {ord.token_label || `#${ord.order_id}`} • {ord.customer_name || 'Guest'}
@@ -182,21 +182,21 @@ export function StallHandoverTab({ stall, initialTokenLabel = '', onCompleted })
         </form>
       </section>
 
-      <section className="lg:col-span-2 rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-5 sm:p-6 space-y-4 shadow-xs">
+      <section className="lg:col-span-2 rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-5 sm:p-6 space-y-4 shadow-[var(--shadow-card)]">
         <h3 className="text-base font-bold flex items-center gap-2">
           <ShieldCheck className="h-5 w-5 text-[#15803d]" />
           Handover Confirmation
         </h3>
 
         {!verifiedOrder ? (
-          <div className="rounded-xl border border-dashed border-[#dbc2a3] dark:border-[#433227] p-6 text-center text-xs text-[#6d472c] dark:text-[#d6c2b0]">
+          <div className="rounded-[10px] border border-dashed border-[var(--surface-border)] p-6 text-center text-xs text-[var(--text-muted)]">
             Verify a Ready order&apos;s token and 4-digit code to view its items and complete counter
             handover.
           </div>
         ) : (
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <span className="rounded-xl bg-[#27160c] dark:bg-[#9c4a11] text-white px-3 py-1.5 text-lg font-black">
+              <span className="rounded-[10px] bg-[var(--bb-primary)] text-white px-3 py-1.5 text-lg font-black">
                 {verifiedOrder.token_label || `#${verifiedOrder.order_id}`}
               </span>
               <Badge tone={verifiedOrder.payment_status === 'paid' ? 'success' : 'warning'}>
@@ -206,14 +206,14 @@ export function StallHandoverTab({ stall, initialTokenLabel = '', onCompleted })
               </Badge>
             </div>
 
-            <div className="text-xs text-[#6d472c] dark:text-[#d6c2b0] space-y-0.5">
+            <div className="text-xs text-[var(--text-muted)] space-y-0.5">
               <p>
-                Customer: <strong className="text-[#27160c] dark:text-[#f6efe4]">{verifiedOrder.customer_name || 'Guest'}</strong>
+                Customer: <strong className="text-[var(--text-primary)]">{verifiedOrder.customer_name || 'Guest'}</strong>
               </p>
               <p>Order #{verifiedOrder.order_id} • Total {formatCurrency(verifiedOrder.total, currency)}</p>
             </div>
 
-            <ul className="space-y-1.5 border-t border-b border-[#efe5d8] dark:border-[#362820] py-3 text-sm">
+            <ul className="space-y-1.5 border-t border-b border-[var(--surface-border)] py-3 text-sm">
               {(verifiedOrder.items || []).map((item) => (
                 <li key={item.order_item_id} className="flex justify-between">
                   <span>

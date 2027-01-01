@@ -2,24 +2,24 @@ import { Loader2 } from 'lucide-react'
 
 const VARIANT_CLASSES = {
   primary:
-    'bg-[#9c4a11] hover:bg-[#7c390d] text-white shadow-sm border border-transparent dark:bg-[#b85d19] dark:hover:bg-[#9c4a11]',
+    'bg-[var(--bb-primary)] hover:bg-[var(--bb-primary-hover)] active:bg-[var(--bb-primary-active)] text-white shadow-xs border border-transparent',
   secondary:
-    'bg-[#f6efe4] hover:bg-[#ebdcca] text-[#27160c] border border-[#dbc2a3] dark:bg-[#2d2119] dark:hover:bg-[#3d2d23] dark:text-[#f6efe4] dark:border-[#554032]',
+    'bg-[var(--surface-muted)] hover:bg-[#e5ecee] dark:hover:bg-[#273338] text-[var(--text-primary)] border border-[var(--surface-border)]',
   outline:
-    'bg-transparent hover:bg-[#f6efe4] text-[#553520] border border-[#bc9e82] dark:hover:bg-[#2d2119] dark:text-[#ebdcca] dark:border-[#6d472c]',
+    'bg-[var(--surface-card)] hover:bg-[var(--surface-bg)] text-[var(--text-primary)] border border-[var(--surface-border-strong)]',
   ghost:
-    'bg-transparent hover:bg-[#f6efe4] text-[#553520] border border-transparent dark:hover:bg-[#2d2119] dark:text-[#ebdcca]',
+    'bg-transparent hover:bg-[var(--surface-muted)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent',
   danger:
-    'bg-[#b91c1c] hover:bg-[#991b1b] text-white border border-transparent shadow-sm',
+    'bg-[#dc2626] hover:bg-[#b91c1c] text-white border border-transparent shadow-xs',
   success:
-    'bg-[#15803d] hover:bg-[#166534] text-white border border-transparent shadow-sm',
+    'bg-[#16a34a] hover:bg-[#15803d] text-white border border-transparent shadow-xs',
 }
 
 const SIZE_CLASSES = {
-  sm: 'px-3 py-1.5 text-xs rounded-lg min-h-[34px]',
-  md: 'px-4 py-2 text-sm rounded-xl min-h-[42px]',
-  lg: 'px-5 py-3 text-base rounded-xl min-h-[48px]',
-  icon: 'p-2 rounded-xl min-h-[40px] min-w-[40px]',
+  sm: 'px-3 py-1.5 text-xs rounded-[10px] min-h-[34px]',
+  md: 'px-4 py-2 text-sm rounded-[10px] min-h-[40px]',
+  lg: 'px-5 py-2.5 text-sm sm:text-base rounded-[10px] min-h-[46px]',
+  icon: 'p-2 rounded-[10px] min-h-[40px] min-w-[40px]',
 }
 
 export function Button({

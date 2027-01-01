@@ -105,21 +105,21 @@ export function FoodCourtCartDrawer({ open, onClose, foodCourtId }) {
               </div>
             ) : quote ? (
               <div className="space-y-1.5 text-sm">
-                <div className="flex justify-between text-[#6d472c] dark:text-[#d6c2b0]">
+                <div className="flex justify-between text-[var(--text-secondary)]">
                   <span>Combined Subtotal</span>
                   <span>{formatCurrency(quote.subtotal, currency)}</span>
                 </div>
                 {Number(quote.discount_amount) > 0 && (
-                  <div className="flex justify-between text-[#15803d] dark:text-[#86efac] font-medium">
+                  <div className="flex justify-between text-[#16a34a] font-medium">
                     <span>Total Discounts</span>
                     <span>-{formatCurrency(quote.discount_amount, currency)}</span>
                   </div>
                 )}
-                <div className="flex justify-between text-[#6d472c] dark:text-[#d6c2b0]">
+                <div className="flex justify-between text-[var(--text-secondary)]">
                   <span>Combined Tax</span>
                   <span>{formatCurrency(quote.tax, currency)}</span>
                 </div>
-                <div className="flex justify-between border-t border-[#e5d5c1] dark:border-[#433227] pt-2 text-base font-bold text-[#27160c] dark:text-[#f6efe4]">
+                <div className="flex justify-between border-t border-[var(--surface-border)] pt-2 text-base font-bold text-[var(--text-primary)]">
                   <span>Grand Total (1 Payment)</span>
                   <span>{formatCurrency(quote.total, currency)}</span>
                 </div>
@@ -170,11 +170,11 @@ export function FoodCourtCartDrawer({ open, onClose, foodCourtId }) {
             return (
               <section
                 key={cid}
-                className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-[#fcf9f4] dark:bg-[#1a130e] p-4 space-y-3"
+                className="rounded-[var(--radius-card)] border border-[var(--surface-border)] bg-[var(--surface-bg)] p-4 space-y-3"
               >
-                <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#e5d5c1] dark:border-[#433227]">
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--surface-border)]">
                   <div className="flex items-center gap-2 min-w-0">
-                    <Store className="h-4 w-4 text-[#9c4a11] shrink-0" />
+                    <Store className="h-4 w-4 text-[var(--bb-primary)] shrink-0" />
                     <h3 className="font-bold text-sm truncate">{stallGroup.cafe_name}</h3>
                   </div>
                   {stallQuote && (
@@ -188,30 +188,30 @@ export function FoodCourtCartDrawer({ open, onClose, foodCourtId }) {
                     return (
                       <div
                         key={entry.lineKey}
-                        className="rounded-xl border border-[#efe5d8] dark:border-[#362820] bg-white dark:bg-[#221913] p-3 space-y-2"
+                        className="rounded-[var(--radius-control)] border border-[var(--surface-border)] bg-[var(--surface-card)] p-3 space-y-2"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5">
                               <span
                                 className={`inline-block h-2.5 w-2.5 rounded-full shrink-0 ${
-                                  entry.is_veg ? 'bg-[#15803d]' : 'bg-[#b91c1c]'
+                                  entry.is_veg ? 'bg-[#16a34a]' : 'bg-[#dc2626]'
                                 }`}
                               />
                               <p className="font-bold text-sm truncate">{entry.item_name}</p>
                             </div>
                             {entry.variant_label && (
-                              <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">
+                              <p className="text-xs text-[var(--text-secondary)]">
                                 {entry.variant_label}
                               </p>
                             )}
                             {entry.addon_names?.length > 0 && (
-                              <p className="text-xs text-[#845a3a] dark:text-[#bc9e82]">
+                              <p className="text-xs text-[var(--text-secondary)]">
                                 + {entry.addon_names.join(', ')}
                               </p>
                             )}
                             {entry.notes && (
-                              <p className="text-xs italic text-[#845a3a] dark:text-[#bc9e82]">
+                              <p className="text-xs italic text-[var(--bb-primary)]">
                                 “{entry.notes}”
                               </p>
                             )}
@@ -220,14 +220,14 @@ export function FoodCourtCartDrawer({ open, onClose, foodCourtId }) {
                             type="button"
                             onClick={() => removeItem(entry.lineKey)}
                             aria-label={`Remove ${entry.item_name}`}
-                            className="rounded-lg p-1 text-[#845a3a] hover:bg-[#fee2e2] hover:text-[#b91c1c] cursor-pointer"
+                            className="rounded-[8px] p-1 text-[var(--text-muted)] hover:bg-[#fee2e2] hover:text-[#dc2626] cursor-pointer"
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
                         </div>
 
                         <div className="flex items-center justify-between">
-                          <div className="inline-flex items-center rounded-xl border border-[#dbc2a3] dark:border-[#433227]">
+                          <div className="inline-flex items-center rounded-[8px] border border-[var(--surface-border-strong)]">
                             <button
                               type="button"
                               onClick={() => updateQuantity(entry.lineKey, entry.quantity - 1)}
@@ -298,13 +298,13 @@ export function FoodCourtCartDrawer({ open, onClose, foodCourtId }) {
                 </div>
 
                 {stallQuote && (
-                  <div className="pt-2 border-t border-[#efe5d8] dark:border-[#362820] text-xs space-y-1 text-[#6d472c] dark:text-[#d6c2b0]">
+                  <div className="pt-2 border-t border-[var(--surface-border)] text-xs space-y-1 text-[var(--text-secondary)]">
                     <div className="flex justify-between">
                       <span>Stall Subtotal</span>
                       <span>{formatCurrency(stallQuote.subtotal, currency)}</span>
                     </div>
                     {Number(stallQuote.discount_amount) > 0 && (
-                      <div className="flex justify-between text-[#15803d] dark:text-[#86efac] font-semibold">
+                      <div className="flex justify-between text-[#16a34a] font-semibold">
                         <span>Promo ({stallQuote.discount_code})</span>
                         <span>-{formatCurrency(stallQuote.discount_amount, currency)}</span>
                       </div>
@@ -322,7 +322,7 @@ export function FoodCourtCartDrawer({ open, onClose, foodCourtId }) {
           {quoteError && (
             <div
               role="alert"
-              className="rounded-xl border border-[#fca5a5] bg-[#fef2f2] dark:border-[#7f1d1d] dark:bg-[#3c1518] p-3 text-xs font-medium text-[#991b1b] dark:text-[#fca5a5]"
+              className="rounded-[var(--radius-control)] border border-[#fecaca] bg-[#fef2f2] dark:border-[#7f1d1d] dark:bg-[#3b1518] p-3 text-xs font-medium text-[#b91c1c] dark:text-[#fca5a5]"
             >
               {quoteError}
             </div>

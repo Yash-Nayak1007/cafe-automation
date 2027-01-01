@@ -168,7 +168,7 @@ export function StallMenuTab({ stall, canEditMenu }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold">Menu &amp; Quick 86 Stock Toggles</h2>
-          <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">
+          <p className="text-xs text-[var(--text-muted)]">
             Tap any availability switch to mark items in/out of stock immediately.
           </p>
         </div>
@@ -182,7 +182,7 @@ export function StallMenuTab({ stall, canEditMenu }) {
       {loading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-24 w-full rounded-2xl" />
+            <Skeleton key={i} className="h-24 w-full rounded-[12px]" />
           ))}
         </div>
       ) : error ? (
@@ -205,7 +205,7 @@ export function StallMenuTab({ stall, canEditMenu }) {
           {items.map((item) => (
             <div
               key={item.item_id}
-              className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-4 flex items-center justify-between gap-3"
+              className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-4 flex items-center justify-between gap-3"
             >
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -214,7 +214,7 @@ export function StallMenuTab({ stall, canEditMenu }) {
                     {item.is_veg ? 'Veg' : 'Non-Veg'}
                   </Badge>
                 </div>
-                <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">
+                <p className="text-xs text-[var(--text-muted)]">
                   {formatCurrency(item.base_price, currency)} • Prep {item.prep_time_min ?? 10}m
                 </p>
               </div>

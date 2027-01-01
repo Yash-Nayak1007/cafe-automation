@@ -176,10 +176,10 @@ export function DiscountsManagementView({ roleApi, canDelete = false }) {
       header: 'Code',
       render: (d) => (
         <div>
-          <span className="font-mono font-bold text-sm text-[#9c4a11] dark:text-[#fdba74]">
+          <span className="font-mono font-bold text-sm text-[var(--bb-primary)]">
             {d.code}
           </span>
-          <p className="text-xs text-[#845a3a] dark:text-[#bc9e82]">
+          <p className="text-xs text-[var(--text-muted)]">
             {d.type === 'percent'
               ? `${d.value}% off${d.max_discount != null ? ` (max ${formatCurrency(d.max_discount, currency)})` : ''}`
               : `${formatCurrency(d.value, currency)} flat off`}
@@ -202,7 +202,7 @@ export function DiscountsManagementView({ roleApi, canDelete = false }) {
       key: 'validity',
       header: 'Validity Window',
       render: (d) => (
-        <div className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">
+        <div className="text-xs text-[var(--text-secondary)]">
           <p>From: {d.valid_from ? formatDateTime(d.valid_from) : 'Immediate'}</p>
           <p>To: {d.valid_to ? formatDateTime(d.valid_to) : 'No expiry'}</p>
         </div>
@@ -259,7 +259,7 @@ export function DiscountsManagementView({ roleApi, canDelete = false }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Promo Discounts</h1>
-          <p className="text-sm text-[#6d472c] dark:text-[#d6c2b0]">
+          <p className="text-sm text-[var(--text-muted)]">
             {canDelete
               ? 'Create, edit, activate, or delete promo codes.'
               : 'Create, inspect, and update promo codes (deletion is restricted to owners).'}
@@ -410,7 +410,7 @@ export function DiscountsManagementView({ roleApi, canDelete = false }) {
               type="checkbox"
               checked={form.is_active}
               onChange={(e) => setForm((f) => ({ ...f, is_active: e.target.checked }))}
-              className="h-4 w-4 accent-[#9c4a11]"
+              className="h-4 w-4 accent-[var(--bb-primary)]"
             />
             Discount is active
           </label>

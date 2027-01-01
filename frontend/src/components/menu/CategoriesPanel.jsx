@@ -143,7 +143,7 @@ export function CategoriesPanel({ categories, roleApi, onChanged }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold">Categories ({categories.length})</h2>
-          <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">
+          <p className="text-xs text-[var(--text-muted)]">
             Drag rows (or use arrows) to reorder how categories appear on the customer QR menu.
           </p>
         </div>
@@ -168,15 +168,15 @@ export function CategoriesPanel({ categories, roleApi, onChanged }) {
               onDragStart={() => setDraggedId(cat.category_id)}
               onDragOver={(e) => e.preventDefault()}
               onDrop={() => handleDrop(cat.category_id)}
-              className={`rounded-2xl border bg-white dark:bg-[#221913] px-4 py-3 flex flex-wrap items-center justify-between gap-3 transition-all ${
+              className={`rounded-[12px] border bg-[var(--surface-card)] px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-[var(--shadow-card)] transition-all ${
                 draggedId === cat.category_id
-                  ? 'opacity-50 border-[#b85d19]'
-                  : 'border-[#e5d5c1] dark:border-[#433227]'
+                  ? 'opacity-50 border-[var(--bb-primary)]'
+                  : 'border-[var(--surface-border)]'
               }`}
             >
               <div className="flex items-center gap-3 min-w-0">
                 <span
-                  className="cursor-grab text-[#845a3a] dark:text-[#bc9e82]"
+                  className="cursor-grab text-[var(--text-muted)] hover:text-[var(--bb-primary)]"
                   title="Drag to reorder"
                 >
                   <GripVertical className="h-5 w-5" aria-hidden="true" />
@@ -188,7 +188,7 @@ export function CategoriesPanel({ categories, roleApi, onChanged }) {
                       {cat.is_active ? 'Active' : 'Hidden'}
                     </Badge>
                   </div>
-                  <p className="text-xs text-[#845a3a] dark:text-[#bc9e82]">
+                  <p className="text-xs text-[var(--text-muted)]">
                     Order #{cat.display_order} • ID {cat.category_id}
                   </p>
                 </div>
@@ -279,7 +279,7 @@ export function CategoriesPanel({ categories, roleApi, onChanged }) {
               type="checkbox"
               checked={isActive}
               onChange={(e) => setIsActive(e.target.checked)}
-              className="h-4 w-4 accent-[#9c4a11]"
+              className="h-4 w-4 accent-[var(--bb-primary)]"
             />
             Visible on customer menu
           </label>

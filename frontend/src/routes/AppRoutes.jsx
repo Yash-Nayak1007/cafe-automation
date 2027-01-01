@@ -55,10 +55,10 @@ import { ProtectedRoute } from './ProtectedRoute'
 
 function NotFoundPage() {
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-[#fcf9f4] dark:bg-[#16100c] text-[#27160c] dark:text-[#f6efe4] p-6 text-center space-y-4">
-      <p className="text-5xl font-black text-[#9c4a11]">404</p>
+    <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--surface-bg)] text-[var(--text-primary)] p-6 text-center space-y-4">
+      <p className="text-5xl font-extrabold text-[var(--bb-primary)]">404</p>
       <h1 className="text-2xl font-bold">Page not found</h1>
-      <p className="text-sm text-[#6d472c] dark:text-[#d6c2b0] max-w-md">
+      <p className="text-sm text-[var(--text-secondary)] max-w-md">
         The cafe link or dashboard page you requested does not exist.
       </p>
       <div className="flex gap-3">

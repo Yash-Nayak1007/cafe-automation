@@ -101,7 +101,7 @@ export function OrdersManagementView({
       render: (row) => (
         <div>
           <p className="font-bold">#{row.order_id}</p>
-          <p className="text-xs text-[#845a3a] dark:text-[#bc9e82]">
+          <p className="text-xs text-[var(--text-muted)]">
             {formatDateTime(row.created_at)}
           </p>
         </div>
@@ -115,7 +115,7 @@ export function OrdersManagementView({
           <p className="font-semibold">
             {row.table_no ? `Table ${row.table_no}` : 'Counter'}
           </p>
-          <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">
+          <p className="text-xs text-[var(--text-muted)]">
             {row.customer_name || 'Guest'}
             {row.customer_phone ? ` • ${row.customer_phone}` : ''}
           </p>
@@ -126,7 +126,7 @@ export function OrdersManagementView({
       key: 'items',
       header: 'Items',
       render: (row) => (
-        <span className="text-xs font-medium text-[#6d472c] dark:text-[#d6c2b0]">
+        <span className="text-xs font-medium text-[var(--text-secondary)]">
           {row.items?.length || 0} line(s)
         </span>
       ),
@@ -155,7 +155,7 @@ export function OrdersManagementView({
           <div className="space-y-0.5">
             <Badge tone={meta.tone}>{meta.label}</Badge>
             {row.payment_method && (
-              <p className="text-[11px] uppercase text-[#845a3a] dark:text-[#bc9e82]">
+              <p className="text-[11px] uppercase text-[var(--text-muted)]">
                 {row.payment_method}
               </p>
             )}
@@ -177,12 +177,12 @@ export function OrdersManagementView({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
-          <p className="text-sm text-[#6d472c] dark:text-[#d6c2b0]">{subtitle}</p>
+          <p className="text-sm text-[var(--text-muted)]">{subtitle}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {lastUpdated && liveFeed && (
-            <span className="text-xs text-[#845a3a] dark:text-[#bc9e82]">
+            <span className="text-xs text-[var(--text-muted)]">
               Synced {formatTime(lastUpdated.toISOString())}
             </span>
           )}
@@ -208,7 +208,7 @@ export function OrdersManagementView({
         </div>
       </div>
 
-      <section className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 shadow-xs">
+      <section className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 shadow-[var(--shadow-card)]">
         <Select
           label="Order Status"
           value={statusFilter}

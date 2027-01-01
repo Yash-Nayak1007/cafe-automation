@@ -86,7 +86,7 @@ export function StallQrSheetView({ foodCourtId = null }) {
       const headerTitle = `${data.food_court?.name || 'Food Court'} — Stall QR Posters`
 
       pdf.setFontSize(14)
-      pdf.setTextColor('#27160c')
+      pdf.setTextColor('#18222f')
       pdf.text(headerTitle, margin, 34)
 
       stalls.forEach((stall, index) => {
@@ -94,7 +94,7 @@ export function StallQrSheetView({ foodCourtId = null }) {
         if (index > 0 && slot === 0) {
           pdf.addPage()
           pdf.setFontSize(14)
-          pdf.setTextColor('#27160c')
+          pdf.setTextColor('#18222f')
           pdf.text(headerTitle, margin, 34)
         }
 
@@ -104,19 +104,19 @@ export function StallQrSheetView({ foodCourtId = null }) {
         const y = 52 + row * (cardH + gap)
         if (y + cardH > pageH - 16) return
 
-        pdf.setDrawColor('#dbc2a3')
+        pdf.setDrawColor('#e4e9ec')
         pdf.setFillColor('#ffffff')
         pdf.roundedRect(x, y, cardW, cardH, 8, 8, 'FD')
 
         // Stall name + token badge
         pdf.setFontSize(11)
-        pdf.setTextColor('#27160c')
+        pdf.setTextColor('#18222f')
         pdf.text(String(stall.name || `Stall #${stall.cafe_id}`).slice(0, 22), x + cardW / 2, y + 22, {
           align: 'center',
         })
 
         pdf.setFontSize(8.5)
-        pdf.setTextColor('#9c4a11')
+        pdf.setTextColor('#2a9d9f')
         pdf.text(
           `${stall.cuisine ? `${stall.cuisine.slice(0, 18)} • ` : ''}Token ${stall.token_prefix || 'A'}`,
           x + cardW / 2,
@@ -131,11 +131,11 @@ export function StallQrSheetView({ foodCourtId = null }) {
         }
 
         pdf.setFontSize(9.5)
-        pdf.setTextColor('#27160c')
+        pdf.setTextColor('#18222f')
         pdf.text('Scan to order & pay', x + cardW / 2, y + 176, { align: 'center' })
 
         pdf.setFontSize(7.5)
-        pdf.setTextColor('#6d472c')
+        pdf.setTextColor('#526273')
         const shortUrl = String(stall.qr_url || '').replace(/^https?:\/\//, '')
         pdf.text(shortUrl.slice(0, 32), x + cardW / 2, y + 194, { align: 'center' })
       })
@@ -154,10 +154,10 @@ export function StallQrSheetView({ foodCourtId = null }) {
       <div className="no-print flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold tracking-tight flex items-center gap-2">
-            <QrCode className="h-5 w-5 text-[#9c4a11]" />
+            <QrCode className="h-5 w-5 text-[var(--bb-primary)]" />
             Per-Stall QR Posters & Printable A4 Sheet
           </h2>
-          <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">
+          <p className="text-xs text-[var(--text-muted)]">
             Each stall QR opens <code>/s/:stallId</code> directly. Download individual PNGs or print
             all stalls on one A4 sheet.
           </p>
@@ -213,23 +213,23 @@ export function StallQrSheetView({ foodCourtId = null }) {
           {data.stalls.map((stall) => (
             <article
               key={stall.cafe_id}
-              className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-5 flex flex-col items-center text-center gap-3 shadow-xs break-inside-avoid print:border-[#cbd5e1] print:bg-white print:text-black print:p-3 print:shadow-none"
+              className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-5 flex flex-col items-center text-center gap-3 shadow-[var(--shadow-card)] break-inside-avoid print:border-[#cbd5e1] print:bg-white print:text-black print:p-3 print:shadow-none"
             >
               <div className="flex items-center gap-2.5">
                 {stall.logo_url ? (
                   <img
                     src={stall.logo_url}
                     alt={stall.name}
-                    className="h-9 w-9 rounded-xl object-cover border border-[#e5d5c1]"
+                    className="h-9 w-9 rounded-[10px] object-cover border border-[var(--surface-border)]"
                   />
                 ) : (
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#f6efe4] text-[#9c4a11] shrink-0">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[var(--bb-primary-soft)] text-[var(--bb-primary)] shrink-0">
                     <Store className="h-4 w-4" />
                   </div>
                 )}
                 <div className="text-left min-w-0">
                   <p className="font-bold text-sm leading-tight truncate">{stall.name}</p>
-                  <p className="text-[11px] text-[#845a3a] dark:text-[#bc9e82] print:text-[#475569]">
+                  <p className="text-[11px] text-[var(--text-muted)] print:text-[#475569]">
                     Token {stall.token_prefix || 'A'}
                     {stall.cuisine ? ` • ${stall.cuisine}` : ''}
                   </p>
@@ -238,26 +238,26 @@ export function StallQrSheetView({ foodCourtId = null }) {
 
               <div
                 data-stall-qr={stall.cafe_id}
-                className="rounded-xl bg-white p-3 border border-[#efe5d8]"
+                className="rounded-[10px] bg-white p-3 border border-[var(--surface-border)]"
               >
                 <QRCodeCanvas
                   value={stall.qr_url}
                   size={148}
                   level="M"
-                  fgColor="#27160c"
+                  fgColor="#18222f"
                   bgColor="#ffffff"
                 />
               </div>
 
-              <p className="text-xs font-bold uppercase tracking-wide text-[#9c4a11] print:text-black">
+              <p className="text-xs font-bold uppercase tracking-wide text-[var(--bb-primary)] print:text-black">
                 Scan to order &amp; pay
               </p>
 
-              <p className="text-[11px] font-mono text-[#6d472c] dark:text-[#d6c2b0] break-all print:text-[#334155]">
+              <p className="text-[11px] font-mono text-[var(--text-muted)] break-all print:text-[#334155]">
                 {stall.qr_url}
               </p>
 
-              <div className="no-print flex flex-wrap justify-center gap-2 w-full pt-2 border-t border-[#efe5d8] dark:border-[#362820]">
+              <div className="no-print flex flex-wrap justify-center gap-2 w-full pt-2 border-t border-[var(--surface-border)]">
                 <Button
                   size="sm"
                   variant="outline"

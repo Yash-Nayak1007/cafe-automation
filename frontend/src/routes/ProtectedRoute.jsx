@@ -29,8 +29,8 @@ export function ProtectedRoute({ allowedRoles }) {
 
   if (isHydrating || (pathPortal && activePortal !== effectivePortal)) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#fcf9f4] dark:bg-[#16100c] p-6">
-        <div className="w-full max-w-md space-y-4 rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-6">
+      <div className="min-h-screen flex items-center justify-center bg-[var(--surface-bg)] p-6">
+        <div className="w-full max-w-md space-y-4 rounded-[var(--radius-card)] border border-[var(--surface-border)] bg-[var(--surface-card)] p-6 shadow-[var(--shadow-card)]">
           <Skeleton className="h-6 w-1/2" />
           <Skeleton className="h-10 w-full" />
           <Skeleton className="h-10 w-3/4" />

@@ -54,7 +54,7 @@ export function ManagerSettingsPage() {
     <div className="space-y-6 max-w-3xl">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Cafe & Account</h1>
-        <p className="text-sm text-[#6d472c] dark:text-[#d6c2b0]">
+        <p className="text-sm text-[var(--text-muted)]">
           Read-only cafe profile (editing cafe settings requires an Owner account).
         </p>
       </div>
@@ -65,10 +65,10 @@ export function ManagerSettingsPage() {
         <ErrorState title="Could not load cafe profile" message={error} onRetry={loadCafe} />
       ) : cafe ? (
         <>
-          <section className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-5 space-y-4 shadow-xs">
+          <section className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-5 space-y-4 shadow-[var(--shadow-card)]">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <Store className="h-5 w-5 text-[#9c4a11]" />
+                <Store className="h-5 w-5 text-[var(--bb-primary)]" />
                 <h2 className="text-lg font-bold">{cafe.name}</h2>
               </div>
               <Badge tone={cafe.is_active ? 'success' : 'danger'}>
@@ -78,35 +78,35 @@ export function ManagerSettingsPage() {
 
             <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
               <div>
-                <dt className="text-xs font-semibold text-[#845a3a] dark:text-[#bc9e82]">Slug</dt>
+                <dt className="text-xs font-semibold text-[var(--text-muted)]">Slug</dt>
                 <dd className="font-mono font-semibold">{cafe.slug}</dd>
               </div>
               <div>
-                <dt className="text-xs font-semibold text-[#845a3a] dark:text-[#bc9e82]">Owner</dt>
+                <dt className="text-xs font-semibold text-[var(--text-muted)]">Owner</dt>
                 <dd className="font-semibold">{cafe.owner_name}</dd>
               </div>
               <div>
-                <dt className="text-xs font-semibold text-[#845a3a] dark:text-[#bc9e82]">Currency & Tax</dt>
+                <dt className="text-xs font-semibold text-[var(--text-muted)]">Currency & Tax</dt>
                 <dd className="font-semibold">
                   {cafe.currency} • {cafe.tax_percent}%
                 </dd>
               </div>
               <div>
-                <dt className="text-xs font-semibold text-[#845a3a] dark:text-[#bc9e82]">Contact</dt>
+                <dt className="text-xs font-semibold text-[var(--text-muted)]">Contact</dt>
                 <dd className="font-semibold">
                   {cafe.phone || '—'} • {cafe.email || '—'}
                 </dd>
               </div>
               <div className="sm:col-span-2">
-                <dt className="text-xs font-semibold text-[#845a3a] dark:text-[#bc9e82]">Address</dt>
+                <dt className="text-xs font-semibold text-[var(--text-muted)]">Address</dt>
                 <dd className="font-semibold">{cafe.address || '—'}</dd>
               </div>
             </dl>
           </section>
 
-          <section className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-5 space-y-3 shadow-xs">
+          <section className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-5 space-y-3 shadow-[var(--shadow-card)]">
             <div className="flex items-center gap-2">
-              <QrCode className="h-5 w-5 text-[#9c4a11]" />
+              <QrCode className="h-5 w-5 text-[var(--bb-primary)]" />
               <h2 className="text-lg font-bold">Customer Table QR Link Builder</h2>
             </div>
             <div className="flex flex-col sm:flex-row gap-3 items-end">
@@ -130,10 +130,10 @@ export function ManagerSettingsPage() {
         </>
       ) : null}
 
-      <section className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-5 flex items-center justify-between gap-4 shadow-xs">
+      <section className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-5 flex items-center justify-between gap-4 shadow-[var(--shadow-card)]">
         <div>
           <h2 className="font-bold text-base">Account Password</h2>
-          <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">
+          <p className="text-xs text-[var(--text-muted)]">
             Update your personal login password.
           </p>
         </div>

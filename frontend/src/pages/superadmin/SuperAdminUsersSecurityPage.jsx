@@ -226,7 +226,7 @@ export function SuperAdminUsersSecurityPage() {
       render: (u) => (
         <div>
           <p className="font-semibold">{u.name}</p>
-          <p className="text-xs text-[#845a3a] dark:text-[#bc9e82]">{u.email}</p>
+          <p className="text-xs text-[var(--text-muted)]">{u.email}</p>
         </div>
       ),
     },
@@ -244,7 +244,7 @@ export function SuperAdminUsersSecurityPage() {
       key: 'tenant',
       header: 'Tenant Scope',
       render: (u) => (
-        <span className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">
+        <span className="text-xs text-[var(--text-muted)]">
           {u.cafe_name || u.food_court_name || 'Platform Global'}
         </span>
       ),
@@ -257,7 +257,7 @@ export function SuperAdminUsersSecurityPage() {
           <Badge tone={u.is_active ? 'success' : 'danger'}>
             {u.is_active ? 'Active' : 'Disabled'}
           </Badge>
-          <p className="mt-1 text-[#845a3a] dark:text-[#bc9e82]">
+          <p className="mt-1 text-[var(--text-muted)]">
             Last: {formatDateTime(u.last_login_at)}
           </p>
         </div>
@@ -314,7 +314,7 @@ export function SuperAdminUsersSecurityPage() {
       render: (l) => (
         <div>
           <p className="text-xs font-semibold">{l.actor_name || 'System'}</p>
-          <p className="text-xs text-[#845a3a] dark:text-[#bc9e82]">{l.actor_email || '—'}</p>
+          <p className="text-xs text-[var(--text-muted)]">{l.actor_email || '—'}</p>
         </div>
       ),
     },
@@ -337,7 +337,7 @@ export function SuperAdminUsersSecurityPage() {
       key: 'details',
       header: 'Details',
       render: (l) => (
-        <code className="block max-w-xs truncate text-xs text-[#6d472c] dark:text-[#d6c2b0]">
+        <code className="block max-w-xs truncate text-xs text-[var(--text-muted)]">
           {JSON.stringify(l.details || {})}
         </code>
       ),
@@ -356,7 +356,7 @@ export function SuperAdminUsersSecurityPage() {
       render: (h) => (
         <div>
           <p className="font-semibold text-xs">{h.email}</p>
-          <p className="text-xs text-[#845a3a] dark:text-[#bc9e82]">
+          <p className="text-xs text-[var(--text-muted)]">
             {h.role || 'unknown'} {h.cafe_id ? `· Cafe #${h.cafe_id}` : ''}
           </p>
         </div>
@@ -382,7 +382,7 @@ export function SuperAdminUsersSecurityPage() {
       render: (h) => (
         <div className="text-xs max-w-xs truncate">
           <p className="font-mono">{h.ip_address || '—'}</p>
-          <p className="text-[#845a3a] dark:text-[#bc9e82] truncate">{h.user_agent || '—'}</p>
+          <p className="text-[var(--text-muted)] truncate">{h.user_agent || '—'}</p>
         </div>
       ),
     },
@@ -395,7 +395,7 @@ export function SuperAdminUsersSecurityPage() {
       render: (s) => (
         <div>
           <p className="font-semibold text-xs">{s.user_name || `User #${s.user_id}`}</p>
-          <p className="text-xs text-[#845a3a] dark:text-[#bc9e82]">
+          <p className="text-xs text-[var(--text-muted)]">
             {s.user_email} · {s.user_role}
           </p>
         </div>
@@ -407,7 +407,7 @@ export function SuperAdminUsersSecurityPage() {
       render: (s) => (
         <div className="text-xs max-w-xs truncate">
           <p className="font-mono">{s.ip_address || '—'}</p>
-          <p className="text-[#845a3a] dark:text-[#bc9e82] truncate">{s.user_agent || '—'}</p>
+          <p className="text-[var(--text-muted)] truncate">{s.user_agent || '—'}</p>
         </div>
       ),
     },
@@ -417,7 +417,7 @@ export function SuperAdminUsersSecurityPage() {
       render: (s) => (
         <div className="text-xs">
           <p>In: {formatDateTime(s.created_at)}</p>
-          <p className="text-[#845a3a] dark:text-[#bc9e82]">Exp: {formatDateTime(s.expires_at)}</p>
+          <p className="text-[var(--text-muted)]">Exp: {formatDateTime(s.expires_at)}</p>
         </div>
       ),
     },
@@ -443,7 +443,7 @@ export function SuperAdminUsersSecurityPage() {
             Revoke
           </Button>
         ) : (
-          <span className="text-xs text-[#845a3a]">Revoked {formatDateTime(s.revoked_at)}</span>
+          <span className="text-xs text-[var(--text-muted)]">Revoked {formatDateTime(s.revoked_at)}</span>
         ),
     },
   ]
@@ -453,7 +453,7 @@ export function SuperAdminUsersSecurityPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Users, Admins & Security</h1>
-          <p className="text-sm text-[#6d472c] dark:text-[#d6c2b0]">
+          <p className="text-sm text-[var(--text-muted)]">
             Manage platform administrators, tenant staff passwords, active JWT sessions, login attempts, and immutable audit logs.
           </p>
         </div>
@@ -479,7 +479,7 @@ export function SuperAdminUsersSecurityPage() {
       </div>
 
       {/* Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-[#e5d5c1] dark:border-[#433227] pb-2">
+      <div className="flex flex-wrap gap-2 border-b border-[var(--surface-border)] pb-2">
         {TABS.map((t) => {
           const Icon = t.icon
           const selected = activeTab === t.id
@@ -490,8 +490,8 @@ export function SuperAdminUsersSecurityPage() {
               onClick={() => setActiveTab(t.id)}
               className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors cursor-pointer ${
                 selected
-                  ? 'bg-[#9c4a11] text-white dark:bg-[#b85d19]'
-                  : 'text-[#553520] hover:bg-[#f6efe4] dark:text-[#ebdcca] dark:hover:bg-[#2d2119]'
+                  ? 'bg-[var(--bb-primary)] text-white'
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--surface-bg)]'
               }`}
             >
               <Icon className="h-4 w-4" />
@@ -509,7 +509,7 @@ export function SuperAdminUsersSecurityPage() {
             <div className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div className="md:col-span-2 relative">
-                  <Search className="h-4 w-4 text-[#845a3a] absolute left-3.5 top-3.5" />
+                  <Search className="h-4 w-4 text-[var(--text-muted)] absolute left-3.5 top-3.5" />
                   <input
                     type="search"
                     value={userSearch}
@@ -518,7 +518,7 @@ export function SuperAdminUsersSecurityPage() {
                       setUserOffset(0)
                     }}
                     placeholder="Search users by name or email..."
-                    className="w-full rounded-xl border border-[#dbc2a3] dark:border-[#433227] bg-white dark:bg-[#1a130e] pl-10 pr-4 py-2.5 text-sm min-h-[42px]"
+                    className="w-full rounded-[10px] border border-[var(--surface-border)] bg-[var(--surface-bg)] text-[var(--text-primary)] pl-10 pr-4 py-2.5 text-sm min-h-[42px] focus:border-[var(--bb-primary)] focus:outline-none"
                   />
                 </div>
                 <Select
@@ -717,7 +717,7 @@ export function SuperAdminUsersSecurityPage() {
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
           />
-          <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">
+          <p className="text-xs text-[var(--text-muted)]">
             All active JWT sessions for this user will be immediately revoked.
           </p>
           <div className="flex justify-end gap-2">

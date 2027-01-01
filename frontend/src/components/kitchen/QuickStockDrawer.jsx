@@ -132,10 +132,10 @@ export function QuickStockDrawer({ open, onClose }) {
           <button
             type="button"
             onClick={() => setTab('items')}
-            className={`flex-1 rounded-xl py-2.5 text-sm font-bold cursor-pointer ${
+            className={`flex-1 rounded-[10px] py-2.5 text-sm font-bold cursor-pointer transition-colors ${
               tab === 'items'
-                ? 'bg-[#9c4a11] text-white'
-                : 'bg-[#f6efe4] text-[#553520] dark:bg-[#2d2119] dark:text-[#ebdcca]'
+                ? 'bg-[var(--bb-primary)] text-white'
+                : 'bg-[var(--surface-bg)] text-[var(--text-secondary)] border border-[var(--surface-border)]'
             }`}
           >
             Menu Items ({menuItems.length})
@@ -143,10 +143,10 @@ export function QuickStockDrawer({ open, onClose }) {
           <button
             type="button"
             onClick={() => setTab('addons')}
-            className={`flex-1 rounded-xl py-2.5 text-sm font-bold cursor-pointer ${
+            className={`flex-1 rounded-[10px] py-2.5 text-sm font-bold cursor-pointer transition-colors ${
               tab === 'addons'
-                ? 'bg-[#9c4a11] text-white'
-                : 'bg-[#f6efe4] text-[#553520] dark:bg-[#2d2119] dark:text-[#ebdcca]'
+                ? 'bg-[var(--bb-primary)] text-white'
+                : 'bg-[var(--surface-bg)] text-[var(--text-secondary)] border border-[var(--surface-border)]'
             }`}
           >
             Add-ons ({addonGroups.reduce((s, g) => s + (g.addons?.length || 0), 0)})
@@ -155,7 +155,7 @@ export function QuickStockDrawer({ open, onClose }) {
 
         <div className="relative">
           <Search
-            className="h-4 w-4 text-[#845a3a] absolute left-3.5 top-1/2 -translate-y-1/2"
+            className="h-4 w-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2"
             aria-hidden="true"
           />
           <input
@@ -163,14 +163,14 @@ export function QuickStockDrawer({ open, onClose }) {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={`Search ${tab === 'items' ? 'menu items' : 'add-ons'}...`}
-            className="w-full rounded-xl border border-[#dbc2a3] dark:border-[#433227] bg-[#fcf9f4] dark:bg-[#1a130e] pl-10 pr-4 py-2.5 text-sm"
+            className="w-full rounded-[10px] border border-[var(--surface-border)] bg-[var(--surface-bg)] text-[var(--text-primary)] pl-10 pr-4 py-2.5 text-sm focus:border-[var(--bb-primary)] focus:outline-none"
           />
         </div>
 
         {loading ? (
           <div className="space-y-2.5">
             {Array.from({ length: 6 }).map((_, idx) => (
-              <Skeleton key={idx} className="h-14 w-full rounded-xl" />
+              <Skeleton key={idx} className="h-14 w-full rounded-[10px]" />
             ))}
           </div>
         ) : error ? (
@@ -180,11 +180,11 @@ export function QuickStockDrawer({ open, onClose }) {
             {filteredItems.map((item) => (
               <div
                 key={item.item_id}
-                className="flex items-center justify-between gap-3 rounded-xl border border-[#e5d5c1] dark:border-[#433227] p-3"
+                className="flex items-center justify-between gap-3 rounded-[10px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-3"
               >
                 <div className="min-w-0">
-                  <p className="text-sm font-bold truncate">{item.name}</p>
-                  <p className="text-xs text-[#845a3a] dark:text-[#bc9e82] truncate">
+                  <p className="text-sm font-bold text-[var(--text-primary)] truncate">{item.name}</p>
+                  <p className="text-xs text-[var(--text-muted)] truncate">
                     {item.category_name || 'Uncategorized'}
                   </p>
                 </div>
@@ -216,7 +216,7 @@ export function QuickStockDrawer({ open, onClose }) {
               return (
                 <div key={group.group_id} className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-[#845a3a] dark:text-[#bc9e82]">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
                       {group.name}
                     </h3>
                     <Badge tone="neutral">{matched.length}</Badge>
@@ -224,7 +224,7 @@ export function QuickStockDrawer({ open, onClose }) {
                   {matched.map((addon) => (
                     <div
                       key={addon.addon_id}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-[#e5d5c1] dark:border-[#433227] p-3"
+                      className="flex items-center justify-between gap-3 rounded-[10px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-3"
                     >
                       <span className="text-sm font-semibold truncate">{addon.name}</span>
                       <button

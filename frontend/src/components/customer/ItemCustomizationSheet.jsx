@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Clock, Minus, Plus } from 'lucide-react'
+import { Check, Clock, Minus, Plus } from 'lucide-react'
 import { customerApi } from '../../api'
 import { Badge, Button, Modal, Textarea } from '../index'
 import { formatCurrency, formatScheduleTime } from '../../utils/formatters'
@@ -8,12 +8,19 @@ function ItemCustomizationContent({
   onClose,
   cafeId,
   initialItem,
+  initialVariantId = null,
   currency,
   onAddToCart,
 }) {
   const [item, setItem] = useState(initialItem)
   const [selectedVariantId, setSelectedVariantId] = useState(() => {
     const variants = initialItem.variants || []
+    if (initialVariantId != null) {
+      const preselected = variants.find(
+        (v) => Number(v.variant_id) === Number(initialVariantId),
+      )
+      if (preselected) return preselected.variant_id
+    }
     const defaultVariant = variants.find((v) => v.is_default) || variants[0] || null
     return defaultVariant ? defaultVariant.variant_id : null
   })
@@ -66,6 +73,7 @@ function ItemCustomizationContent({
     : Number(item?.base_price ?? 0)
   const addonsUnitTotal = selectedAddons.reduce((acc, a) => acc + Number(a.price || 0), 0)
   const previewPrice = (unitPrice + addonsUnitTotal) * quantity
+  const isOrderable = item?.is_orderable !== undefined ? item.is_orderable : Boolean(item?.is_available)
 
   const toggleAddon = (group, addon) => {
     if (!addon.is_available) return
@@ -121,6 +129,8 @@ function ItemCustomizationContent({
     onAddToCart({
       item_id: item.item_id,
       item_name: item.name,
+      image_url: item.image_url || null,
+      unit_price: unitPrice + addonsUnitTotal,
       variant_id: selectedVariant ? selectedVariant.variant_id : null,
       variant_label: selectedVariant ? selectedVariant.label : null,
       addon_ids: selectedAddonIds,
@@ -142,32 +152,32 @@ function ItemCustomizationContent({
       footer={
         <div className="w-full flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           <div className="flex items-center justify-between sm:justify-start gap-3">
-            <div className="inline-flex items-center rounded-xl border border-[#dbc2a3] dark:border-[#433227] bg-white dark:bg-[#221913]">
+            <div className="inline-flex items-center rounded-[var(--radius-control)] border border-[var(--surface-border-strong)] bg-[var(--surface-card)]">
               <button
                 type="button"
                 onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                 aria-label="Decrease quantity"
-                className="p-2.5 text-[#553520] dark:text-[#ebdcca] hover:bg-[#f6efe4] dark:hover:bg-[#2d2119] rounded-l-xl cursor-pointer min-h-[42px] min-w-[42px] flex items-center justify-center"
+                className="p-2.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] rounded-l-[10px] cursor-pointer min-h-[40px] min-w-[40px] flex items-center justify-center"
               >
                 <Minus className="h-4 w-4" />
               </button>
-              <span className="px-3 text-sm font-bold min-w-[2.5rem] text-center">
+              <span className="px-3 text-sm font-bold min-w-[2.5rem] text-center tabular-nums">
                 {quantity}
               </span>
               <button
                 type="button"
                 onClick={() => setQuantity((q) => Math.min(100, q + 1))}
                 aria-label="Increase quantity"
-                className="p-2.5 text-[#553520] dark:text-[#ebdcca] hover:bg-[#f6efe4] dark:hover:bg-[#2d2119] rounded-r-xl cursor-pointer min-h-[42px] min-w-[42px] flex items-center justify-center"
+                className="p-2.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] rounded-r-[10px] cursor-pointer min-h-[40px] min-w-[40px] flex items-center justify-center"
               >
                 <Plus className="h-4 w-4" />
               </button>
             </div>
             <div className="text-right sm:text-left">
-              <p className="text-[11px] uppercase tracking-wide text-[#845a3a] dark:text-[#bc9e82]">
+              <p className="text-[11px] uppercase tracking-wide text-[var(--text-secondary)]">
                 Item Preview
               </p>
-              <p className="text-base font-bold text-[#27160c] dark:text-[#f6efe4]">
+              <p className="text-base font-bold text-[var(--text-primary)] tabular-nums">
                 {formatCurrency(previewPrice, currency)}
               </p>
             </div>
@@ -175,11 +185,11 @@ function ItemCustomizationContent({
 
           <Button
             onClick={handleConfirm}
-            disabled={!item.is_orderable || groupValidationErrors.length > 0}
+            disabled={!isOrderable || groupValidationErrors.length > 0}
             size="lg"
             className="sm:min-w-[180px]"
           >
-            {item.is_orderable ? 'Add to Cart' : 'Currently Unavailable'}
+            {isOrderable ? 'Add to Cart' : 'Currently Unavailable'}
           </Button>
         </div>
       }
@@ -196,7 +206,7 @@ function ItemCustomizationContent({
             </Badge>
           )}
           {(item.available_from || item.available_to) && (
-            <Badge tone={item.within_schedule ? 'info' : 'warning'}>
+            <Badge tone={item.within_schedule !== false ? 'info' : 'warning'}>
               {formatScheduleTime(item.available_from) || '00:00'} –{' '}
               {formatScheduleTime(item.available_to) || '23:59'}
             </Badge>
@@ -206,10 +216,10 @@ function ItemCustomizationContent({
         {variants.length > 0 && (
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[#27160c] dark:text-[#f6efe4]">
+              <h3 className="text-sm font-bold text-[var(--text-primary)]">
                 Choose Size / Variant
               </h3>
-              <span className="text-xs font-medium text-[#845a3a] dark:text-[#bc9e82]">
+              <span className="text-xs font-medium text-[var(--text-secondary)]">
                 Required
               </span>
             </div>
@@ -221,14 +231,14 @@ function ItemCustomizationContent({
                     key={variant.variant_id}
                     type="button"
                     onClick={() => setSelectedVariantId(variant.variant_id)}
-                    className={`flex items-center justify-between rounded-xl border px-3.5 py-3 text-left min-h-[48px] cursor-pointer ${
+                    className={`flex items-center justify-between rounded-[var(--radius-control)] border px-3.5 py-3 text-left min-h-[46px] cursor-pointer ${
                       selected
-                        ? 'border-[#9c4a11] bg-[#fff7ed] dark:border-[#b85d19] dark:bg-[#332012]'
-                        : 'border-[#e5d5c1] dark:border-[#433227] hover:bg-[#fcf9f4] dark:hover:bg-[#2a1f18]'
+                        ? 'border-[var(--bb-primary)] bg-[var(--bb-primary-soft)]'
+                        : 'border-[var(--surface-border)] hover:bg-[var(--surface-bg)]'
                     }`}
                   >
                     <span className="text-sm font-semibold">{variant.label}</span>
-                    <span className="text-sm font-bold text-[#9c4a11] dark:text-[#fdba74]">
+                    <span className="text-sm font-bold text-[var(--bb-primary)] tabular-nums">
                       {formatCurrency(variant.price, currency)}
                     </span>
                   </button>
@@ -248,10 +258,10 @@ function ItemCustomizationContent({
             <div key={group.group_id} className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-bold text-[#27160c] dark:text-[#f6efe4]">
+                  <h3 className="text-sm font-bold text-[var(--text-primary)]">
                     {group.name}
                   </h3>
-                  <p className="text-xs text-[#845a3a] dark:text-[#bc9e82]">
+                  <p className="text-xs text-[var(--text-secondary)]">
                     {group.min_select === group.max_select
                       ? `Select ${group.min_select}`
                       : `Select ${group.min_select} to ${group.max_select}`}
@@ -272,12 +282,12 @@ function ItemCustomizationContent({
                       type="button"
                       disabled={disabled}
                       onClick={() => toggleAddon(group, addon)}
-                      className={`w-full flex items-center justify-between rounded-xl border px-3.5 py-3 text-left min-h-[48px] ${
+                      className={`w-full flex items-center justify-between rounded-[var(--radius-control)] border px-3.5 py-3 text-left min-h-[46px] ${
                         disabled
-                          ? 'opacity-50 cursor-not-allowed border-[#e5d5c1] dark:border-[#362820] bg-[#f6efe4]/50 dark:bg-[#1a130e]'
+                          ? 'opacity-50 cursor-not-allowed border-[var(--surface-border)] bg-[var(--surface-muted)]'
                           : isChecked
-                            ? 'cursor-pointer border-[#9c4a11] bg-[#fff7ed] dark:border-[#b85d19] dark:bg-[#332012]'
-                            : 'cursor-pointer border-[#e5d5c1] dark:border-[#433227] hover:bg-[#fcf9f4] dark:hover:bg-[#2a1f18]'
+                            ? 'cursor-pointer border-[var(--bb-primary)] bg-[var(--bb-primary-soft)]'
+                            : 'cursor-pointer border-[var(--surface-border)] hover:bg-[var(--surface-bg)]'
                       }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
@@ -286,16 +296,16 @@ function ItemCustomizationContent({
                             group.max_select === 1 ? 'full' : 'md'
                           } border text-xs font-bold shrink-0 ${
                             isChecked
-                              ? 'border-[#9c4a11] bg-[#9c4a11] text-white'
-                              : 'border-[#bc9e82] dark:border-[#6d472c]'
+                              ? 'border-[var(--bb-primary)] bg-[var(--bb-primary)] text-white'
+                              : 'border-[var(--surface-border-strong)]'
                           }`}
                         >
-                          {isChecked ? '✓' : ''}
+                          {isChecked ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : null}
                         </span>
                         <span className="text-sm font-medium truncate">{addon.name}</span>
                         {!addon.is_available && <Badge tone="danger">Out of stock</Badge>}
                       </div>
-                      <span className="text-sm font-semibold text-[#553520] dark:text-[#ebdcca] shrink-0">
+                      <span className="text-sm font-semibold text-[var(--text-secondary)] shrink-0 tabular-nums">
                         +{formatCurrency(addon.price, currency)}
                       </span>
                     </button>
@@ -318,7 +328,7 @@ function ItemCustomizationContent({
         {(validationError || groupValidationErrors.length > 0) && (
           <p
             role="alert"
-            className="rounded-xl border border-[#fca5a5] bg-[#fef2f2] dark:border-[#7f1d1d] dark:bg-[#3c1518] px-3.5 py-2.5 text-xs font-semibold text-[#991b1b] dark:text-[#fca5a5]"
+            className="rounded-[var(--radius-control)] border border-[#fecaca] bg-[#fef2f2] dark:border-[#7f1d1d] dark:bg-[#3b1518] px-3.5 py-2.5 text-xs font-semibold text-[#b91c1c] dark:text-[#fca5a5]"
           >
             {validationError || groupValidationErrors[0]}
           </p>
@@ -333,16 +343,18 @@ export function ItemCustomizationSheet({
   onClose,
   cafeId,
   item,
+  initialVariantId = null,
   currency = 'INR',
   onAddToCart,
 }) {
   if (!open || !item) return null
   return (
     <ItemCustomizationContent
-      key={item.item_id}
+      key={`${item.item_id}-${initialVariantId ?? 'default'}`}
       onClose={onClose}
       cafeId={cafeId}
       initialItem={item}
+      initialVariantId={initialVariantId}
       currency={currency}
       onAddToCart={onAddToCart}
     />

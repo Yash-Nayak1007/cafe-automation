@@ -169,7 +169,7 @@ export function SuperAdminFoodCourtsPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Food Courts</h1>
-          <p className="text-sm text-[#6d472c] dark:text-[#d6c2b0]">
+          <p className="text-sm text-[var(--text-muted)]">
             Manage food courts, stalls, manager accounts, reports, and table QR sheets.
           </p>
         </div>
@@ -196,13 +196,13 @@ export function SuperAdminFoodCourtsPage() {
           {foodCourts.map((fc) => (
             <article
               key={fc.food_court_id}
-              className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-5 flex flex-col justify-between gap-4 shadow-xs"
+              className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-5 flex flex-col justify-between gap-4 shadow-[var(--shadow-card)]"
             >
               <div className="space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <h2 className="font-bold text-lg">{fc.name}</h2>
-                    <p className="text-xs font-mono text-[#845a3a] dark:text-[#bc9e82]">
+                    <p className="text-xs font-mono text-[var(--text-muted)]">
                       /fc/{fc.food_court_id}
                     </p>
                   </div>
@@ -211,14 +211,14 @@ export function SuperAdminFoodCourtsPage() {
                   </Badge>
                 </div>
                 {fc.address && (
-                  <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">{fc.address}</p>
+                  <p className="text-xs text-[var(--text-muted)]">{fc.address}</p>
                 )}
                 <p className="text-xs font-semibold">
                   Stalls: {fc.stalls?.length || 0} • Managers: {fc.managers?.length || 0}
                 </p>
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#efe5d8] dark:border-[#362820]">
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--surface-border)]">
                 <Button
                   variant="outline"
                   size="sm"
@@ -298,7 +298,7 @@ export function SuperAdminFoodCourtsPage() {
       >
         {selectedFc && fcDetail && (
           <div className="space-y-5">
-            <div className="flex flex-wrap gap-2 border-b border-[#e5d5c1] dark:border-[#433227] pb-3">
+            <div className="flex flex-wrap gap-2 border-b border-[var(--surface-border)] pb-3">
               {[
                 { id: 'stalls', label: 'Stalls & Managers' },
                 { id: 'stall_qrs', label: 'Stall QRs (A4 Sheet)' },
@@ -320,18 +320,18 @@ export function SuperAdminFoodCourtsPage() {
               <div className="space-y-6">
                 <section className="space-y-3">
                   <h3 className="font-bold text-sm flex items-center gap-2">
-                    <Store className="h-4 w-4 text-[#9c4a11]" />
+                    <Store className="h-4 w-4 text-[var(--bb-primary)]" />
                     Assigned Stalls ({fcDetail.stalls?.length || 0})
                   </h3>
                   <div className="space-y-2">
                     {(fcDetail.stalls || []).map((s) => (
                       <div
                         key={s.cafe_id}
-                        className="rounded-xl border border-[#e5d5c1] dark:border-[#433227] p-3 flex items-center justify-between gap-2 text-sm"
+                        className="rounded-[10px] border border-[var(--surface-border)] p-3 flex items-center justify-between gap-2 text-sm"
                       >
                         <div>
                           <p className="font-bold">{s.name}</p>
-                          <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">
+                          <p className="text-xs text-[var(--text-muted)]">
                             {s.cuisine || 'General'} • Token {s.token_prefix || 'A'} • #{s.cafe_id}
                           </p>
                         </div>
@@ -393,16 +393,16 @@ export function SuperAdminFoodCourtsPage() {
                   )}
                 </section>
 
-                <section className="space-y-3 pt-4 border-t border-[#e5d5c1] dark:border-[#433227]">
+                <section className="space-y-3 pt-4 border-t border-[var(--surface-border)]">
                   <h3 className="font-bold text-sm flex items-center gap-2">
-                    <UserPlus className="h-4 w-4 text-[#9c4a11]" />
+                    <UserPlus className="h-4 w-4 text-[var(--bb-primary)]" />
                     Food Court Managers ({fcDetail.managers?.length || 0})
                   </h3>
                   <div className="space-y-2">
                     {(fcDetail.managers || []).map((m) => (
                       <div
                         key={m.user_id}
-                        className="rounded-xl bg-[#fcf9f4] dark:bg-[#1a130e] border border-[#efe5d8] dark:border-[#362820] p-3 text-xs flex justify-between"
+                        className="rounded-[10px] bg-[var(--surface-bg)] border border-[var(--surface-border)] p-3 text-xs flex justify-between"
                       >
                         <span className="font-bold">{m.name}</span>
                         <span>{m.email}</span>
@@ -458,20 +458,20 @@ export function SuperAdminFoodCourtsPage() {
             {detailTab === 'reports' && (
               <div className="space-y-4">
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
-                  <div className="rounded-xl border border-[#e5d5c1] p-3">
-                    <p className="text-xs text-[#845a3a]">30d Revenue</p>
+                  <div className="rounded-[10px] border border-[var(--surface-border)] bg-[var(--surface-bg)] p-3">
+                    <p className="text-xs text-[var(--text-muted)]">30d Revenue</p>
                     <p className="font-bold text-lg">
                       {formatCurrency(fcDetail.report?.summary?.total_revenue)}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-[#e5d5c1] p-3">
-                    <p className="text-xs text-[#845a3a]">30d Orders</p>
+                  <div className="rounded-[10px] border border-[var(--surface-border)] bg-[var(--surface-bg)] p-3">
+                    <p className="text-xs text-[var(--text-muted)]">30d Orders</p>
                     <p className="font-bold text-lg">
                       {fcDetail.report?.summary?.total_orders ?? 0}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-[#e5d5c1] p-3">
-                    <p className="text-xs text-[#845a3a]">Unique Guests</p>
+                  <div className="rounded-[10px] border border-[var(--surface-border)] bg-[var(--surface-bg)] p-3">
+                    <p className="text-xs text-[var(--text-muted)]">Unique Guests</p>
                     <p className="font-bold text-lg">
                       {fcDetail.report?.summary?.unique_customers ?? 0}
                     </p>
@@ -481,7 +481,7 @@ export function SuperAdminFoodCourtsPage() {
                   {(fcDetail.report?.stalls || []).map((st) => (
                     <div
                       key={st.cafe_id}
-                      className="rounded-xl border border-[#efe5d8] p-3 flex justify-between text-sm"
+                      className="rounded-[10px] border border-[var(--surface-border)] p-3 flex justify-between text-sm"
                     >
                       <span className="font-bold">{st.name}</span>
                       <span>

@@ -3,7 +3,7 @@ import { ArrowRight, Coffee, Store } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { Link, useNavigate } from 'react-router-dom'
 import { authApi } from '../../api'
-import { Button, Input, Select, Textarea, ThemeToggle } from '../../components'
+import { Badge, Button, Input, Select, Textarea, ThemeToggle } from '../../components'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { useAuthStore } from '../../store/authStore'
 import { parseApiError } from '../../utils/apiErrors'
@@ -96,18 +96,21 @@ export function RegisterCafePage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#fcf9f4] dark:bg-[#16100c] text-[#27160c] dark:text-[#f6efe4]">
+    <div className="min-h-screen flex flex-col bg-[var(--surface-bg)] text-[var(--text-primary)]">
       <header className="flex items-center justify-between px-6 py-4 max-w-6xl w-full mx-auto">
         <Link to="/" className="flex items-center gap-2.5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#9c4a11] text-white">
+          <div className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-[var(--bb-primary)] text-white shadow-xs">
             <Coffee className="h-5 w-5" aria-hidden="true" />
           </div>
-          <span className="font-bold text-lg">Cafe Automation</span>
+          <div>
+            <span className="font-bold text-lg">Bite Byte</span>
+            <p className="text-[11px] text-[var(--text-secondary)]">bitebyte.in</p>
+          </div>
         </Link>
         <div className="flex items-center gap-3">
           <Link
             to="/login"
-            className="text-sm font-semibold text-[#6d472c] hover:text-[#9c4a11] dark:text-[#d6c2b0]"
+            className="text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--bb-primary)]"
           >
             Sign In
           </Link>
@@ -116,22 +119,22 @@ export function RegisterCafePage() {
       </header>
 
       <main className="flex-1 flex items-center justify-center px-4 py-8">
-        <div className="w-full max-w-2xl rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-6 sm:p-8 shadow-lg">
+        <div className="w-full max-w-2xl rounded-[var(--radius-card)] border border-[var(--surface-border)] bg-[var(--surface-card)] p-6 sm:p-8 shadow-[var(--shadow-elevated)]">
           <div className="mb-6">
-            <div className="inline-flex items-center gap-2 rounded-full bg-[#f6efe4] dark:bg-[#2d2119] px-3 py-1 text-xs font-semibold text-[#9c4a11] dark:text-[#fdba74]">
+            <Badge tone="accent">
               <Store className="h-3.5 w-3.5" aria-hidden="true" />
               New Cafe Onboarding
-            </div>
+            </Badge>
             <h1 className="mt-3 text-2xl font-bold tracking-tight">Register your cafe</h1>
-            <p className="mt-1 text-sm text-[#6d472c] dark:text-[#d6c2b0]">
-              Creates your multi-tenant cafe profile and primary owner account.
+            <p className="mt-1 text-sm text-[var(--text-secondary)]">
+              Creates your multi-tenant Bite Byte profile and primary owner account.
             </p>
           </div>
 
           {formError && (
             <div
               role="alert"
-              className="mb-5 rounded-xl border border-[#fca5a5] bg-[#fef2f2] dark:border-[#7f1d1d] dark:bg-[#3c1518] px-4 py-3 text-sm font-medium text-[#991b1b] dark:text-[#fca5a5]"
+              className="mb-5 rounded-[var(--radius-control)] border border-[#fecaca] bg-[#fef2f2] dark:border-[#7f1d1d] dark:bg-[#3b1518] px-4 py-3 text-sm font-medium text-[#b91c1c] dark:text-[#fca5a5]"
             >
               {formError}
             </div>
@@ -143,7 +146,7 @@ export function RegisterCafePage() {
                 label="Cafe Name"
                 value={form.cafe_name}
                 onChange={(e) => updateField('cafe_name', e.target.value)}
-                placeholder="e.g. Artisan Roastery"
+                placeholder="e.g. Bite Byte Roastery"
                 error={fieldErrors.cafe_name}
                 required
               />
@@ -244,16 +247,16 @@ export function RegisterCafePage() {
               className="w-full"
               rightIcon={<ArrowRight className="h-4 w-4" />}
             >
-              Create Cafe & Start Managing
+              Create Cafe &amp; Start Managing
             </Button>
           </form>
 
-          <div className="mt-6 pt-5 border-t border-[#e5d5c1] dark:border-[#433227] text-center">
-            <p className="text-sm text-[#6d472c] dark:text-[#d6c2b0]">
+          <div className="mt-6 pt-5 border-t border-[var(--surface-border)] text-center">
+            <p className="text-sm text-[var(--text-secondary)]">
               Already have a cafe account?{' '}
               <Link
                 to="/login"
-                className="font-bold text-[#9c4a11] hover:underline dark:text-[#fdba74]"
+                className="font-bold text-[var(--bb-primary)] hover:underline"
               >
                 Sign in
               </Link>

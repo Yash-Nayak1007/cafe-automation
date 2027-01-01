@@ -86,14 +86,14 @@ export function CustomerRouteShell() {
             </div>
           )}
           {cafe?.outlet_type === 'stall' && cafe?.food_court_id && (
-            <div className="no-print flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] px-3.5 py-2 text-xs">
-              <span className="text-[#6d472c] dark:text-[#d6c2b0]">
-                Ordering directly from <strong>{cafe.name}</strong>
+            <div className="no-print flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control)] border border-[var(--surface-border)] bg-[var(--surface-card)] px-3.5 py-2 text-xs shadow-[var(--shadow-card)]">
+              <span className="text-[var(--text-secondary)]">
+                Ordering directly from <strong className="text-[var(--text-primary)]">{cafe.name}</strong>
                 {cafe.food_court?.name ? ` (${cafe.food_court.name})` : ''}
               </span>
               <Link
                 to={`/fc/${cafe.food_court_id}`}
-                className="font-bold text-[#9c4a11] hover:underline dark:text-[#fdba74]"
+                className="font-bold text-[var(--bb-primary)] hover:underline"
               >
                 Explore other stalls →
               </Link>

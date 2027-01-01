@@ -306,7 +306,7 @@ export function SuperAdminSystemPage() {
           <p className="font-semibold">
             #{t.ticket_id} · {t.subject}
           </p>
-          <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0] line-clamp-1">
+          <p className="text-xs text-[var(--text-muted)] line-clamp-1">
             {t.description}
           </p>
         </div>
@@ -369,7 +369,7 @@ export function SuperAdminSystemPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">System, Announcements & Support</h1>
-          <p className="text-sm text-[#6d472c] dark:text-[#d6c2b0]">
+          <p className="text-sm text-[var(--text-muted)]">
             Broadcast staff announcements, triage tenant support tickets, and manage global defaults.
           </p>
         </div>
@@ -404,7 +404,7 @@ export function SuperAdminSystemPage() {
       </div>
 
       {/* Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-[#e5d5c1] dark:border-[#433227] pb-2">
+      <div className="flex flex-wrap gap-2 border-b border-[var(--surface-border)] pb-2">
         {TABS.map((t) => {
           const Icon = t.icon
           const selected = activeTab === t.id
@@ -415,8 +415,8 @@ export function SuperAdminSystemPage() {
               onClick={() => setActiveTab(t.id)}
               className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors cursor-pointer ${
                 selected
-                  ? 'bg-[#9c4a11] text-white dark:bg-[#b85d19]'
-                  : 'text-[#553520] hover:bg-[#f6efe4] dark:text-[#ebdcca] dark:hover:bg-[#2d2119]'
+                  ? 'bg-[var(--bb-primary)] text-white'
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--surface-bg)]'
               }`}
             >
               <Icon className="h-4 w-4" />
@@ -441,7 +441,7 @@ export function SuperAdminSystemPage() {
                 announcements.map((a) => (
                   <div
                     key={a.announcement_id}
-                    className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-4 flex flex-wrap items-start justify-between gap-4 shadow-xs"
+                    className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-4 flex flex-wrap items-start justify-between gap-4 shadow-[var(--shadow-card)]"
                   >
                     <div className="space-y-1.5 flex-1 min-w-[240px]">
                       <div className="flex flex-wrap items-center gap-2">
@@ -454,8 +454,8 @@ export function SuperAdminSystemPage() {
                         </Badge>
                       </div>
                       <h3 className="font-bold text-base">{a.title}</h3>
-                      <p className="text-sm text-[#553520] dark:text-[#ebdcca]">{a.message}</p>
-                      <p className="text-xs text-[#845a3a] dark:text-[#bc9e82]">
+                      <p className="text-sm text-[var(--text-secondary)]">{a.message}</p>
+                      <p className="text-xs text-[var(--text-muted)]">
                         Created {formatDateTime(a.created_at)}
                         {a.starts_at ? ` · Starts ${formatDateTime(a.starts_at)}` : ''}
                         {a.ends_at ? ` · Ends ${formatDateTime(a.ends_at)}` : ''}
@@ -541,12 +541,12 @@ export function SuperAdminSystemPage() {
           {activeTab === 'settings' && (
             <div className="space-y-6 max-w-4xl">
               {/* Env Gateway Status */}
-              <div className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-[#fcf9f4] dark:bg-[#1a130e] p-5 space-y-2">
+              <div className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-bg)] p-5 space-y-2">
                 <div className="flex items-center gap-2">
-                  <Lock className="h-4 w-4 text-[#9c4a11]" />
+                  <Lock className="h-4 w-4 text-[var(--bb-primary)]" />
                   <h2 className="font-bold text-base">Payment Gateway Security Status</h2>
                 </div>
-                <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">
+                <p className="text-xs text-[var(--text-muted)]">
                   Gateway credentials are strictly loaded from backend environment variables (
                   <code>RAZORPAY_KEY_ID</code>, <code>RAZORPAY_KEY_SECRET</code>) and are never
                   persisted in plain text inside the database.
@@ -565,7 +565,7 @@ export function SuperAdminSystemPage() {
 
               <form
                 onSubmit={handleSaveSettings}
-                className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-5 space-y-5 shadow-xs"
+                className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-5 space-y-5 shadow-[var(--shadow-card)]"
               >
                 <h2 className="font-bold text-base">Tax, Onboarding & Grace Defaults</h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -626,7 +626,7 @@ export function SuperAdminSystemPage() {
                   Require Super Admin approval before newly registered cafes go live
                 </label>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[#efe5d8] dark:border-[#362820]">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[var(--surface-border)]">
                   <Input
                     label="Platform Support Email"
                     type="email"
@@ -646,7 +646,7 @@ export function SuperAdminSystemPage() {
                   />
                 </div>
 
-                <div className="space-y-4 pt-2 border-t border-[#efe5d8] dark:border-[#362820]">
+                <div className="space-y-4 pt-2 border-t border-[var(--surface-border)]">
                   <Textarea
                     label="Welcome Email Template"
                     rows={2}
@@ -824,7 +824,7 @@ export function SuperAdminSystemPage() {
       >
         {editingTicket && (
           <form onSubmit={handleUpdateTicket} className="space-y-4">
-            <p className="rounded-xl bg-[#fcf9f4] dark:bg-[#1a130e] border border-[#efe5d8] dark:border-[#362820] p-3 text-sm">
+            <p className="rounded-xl bg-[var(--surface-bg)] border border-[var(--surface-border)] p-3 text-sm">
               {editingTicket.description}
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

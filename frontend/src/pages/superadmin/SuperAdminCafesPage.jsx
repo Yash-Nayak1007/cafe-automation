@@ -259,7 +259,7 @@ export function SuperAdminCafesPage() {
       render: (r) => (
         <div>
           <p className="font-bold">{r.name}</p>
-          <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">
+          <p className="text-xs text-[var(--text-muted)]">
             {r.owner_name} • /{r.slug}
           </p>
         </div>
@@ -307,14 +307,14 @@ export function SuperAdminCafesPage() {
             </div>
           </div>
         ) : (
-          <span className="text-xs text-[#845a3a]">No Plan</span>
+          <span className="text-xs text-[var(--text-muted)]">No Plan</span>
         ),
     },
     {
       key: 'counts',
       header: 'Usage',
       render: (r) => (
-        <span className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">
+        <span className="text-xs text-[var(--text-muted)]">
           {r.items_count ?? 0} items • {r.staff_count ?? 0} staff • {r.orders_count ?? 0} orders
         </span>
       ),
@@ -339,7 +339,7 @@ export function SuperAdminCafesPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Cafes & Tenants</h1>
-          <p className="text-sm text-[#6d472c] dark:text-[#d6c2b0]">
+          <p className="text-sm text-[var(--text-muted)]">
             Approve registrations, suspend/reactivate tenants, impersonate owners, and export data.
           </p>
         </div>
@@ -361,9 +361,9 @@ export function SuperAdminCafesPage() {
         </div>
       </div>
 
-      <section className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <section className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="relative">
-          <Search className="h-4 w-4 text-[#845a3a] absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="h-4 w-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="search"
             value={search}
@@ -372,7 +372,7 @@ export function SuperAdminCafesPage() {
               setSearch(e.target.value)
             }}
             placeholder="Search name, owner, slug, email..."
-            className="w-full rounded-xl border border-[#dbc2a3] dark:border-[#433227] bg-[#fcf9f4] dark:bg-[#1a130e] pl-10 pr-4 py-2 text-sm min-h-[42px]"
+            className="w-full rounded-[10px] border border-[var(--surface-border)] bg-[var(--surface-bg)] text-[var(--text-primary)] pl-10 pr-4 py-2 text-sm min-h-[42px] focus:border-[var(--bb-primary)] focus:outline-none"
           />
         </div>
         <Select
@@ -510,8 +510,8 @@ export function SuperAdminCafesPage() {
           <div className="space-y-6">
             {/* Quick Actions */}
             {canSupport && (
-              <div className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-[#fcf9f4] dark:bg-[#1a130e] p-4 space-y-3">
-                <p className="text-xs font-bold uppercase tracking-wider text-[#6d472c] dark:text-[#d6c2b0]">
+              <div className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-bg)] p-4 space-y-3">
+                <p className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
                   Tenant Actions
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -684,7 +684,7 @@ export function SuperAdminCafesPage() {
                 </div>
 
                 {cafe.status !== 'suspended' && (
-                  <div className="pt-2 border-t border-[#e5d5c1] dark:border-[#433227] space-y-2">
+                  <div className="pt-2 border-t border-[var(--surface-border)] space-y-2">
                     <Input
                       placeholder="Optional suspension reason..."
                       value={suspendReason}
@@ -695,7 +695,7 @@ export function SuperAdminCafesPage() {
                         type="checkbox"
                         checked={suspendBlockOrders}
                         onChange={(e) => setSuspendBlockOrders(e.target.checked)}
-                        className="h-4 w-4 accent-[#9c4a11]"
+                        className="h-4 w-4 accent-[var(--bb-primary)]"
                       />
                       Also block customer ordering when suspended (unchecked keeps customer QR ordering active)
                     </label>
@@ -706,9 +706,9 @@ export function SuperAdminCafesPage() {
 
             {/* Reset Owner Password */}
             {canSupport && (
-              <div className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] p-4 space-y-3">
+              <div className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-4 space-y-3">
                 <h3 className="text-sm font-bold flex items-center gap-2">
-                  <KeyRound className="h-4 w-4 text-[#9c4a11]" />
+                  <KeyRound className="h-4 w-4 text-[var(--bb-primary)]" />
                   Reset Owner Password
                 </h3>
                 <div className="flex gap-2">
@@ -747,10 +747,10 @@ export function SuperAdminCafesPage() {
             {isSuper && editForm && (
               <form
                 onSubmit={handleSaveEdit}
-                className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] p-4 space-y-3"
+                className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-4 space-y-3"
               >
                 <h3 className="text-sm font-bold flex items-center gap-2">
-                  <Edit2 className="h-4 w-4 text-[#9c4a11]" />
+                  <Edit2 className="h-4 w-4 text-[var(--bb-primary)]" />
                   Edit Profile & Feature Overrides
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -790,7 +790,7 @@ export function SuperAdminCafesPage() {
                         },
                       }))
                     }
-                    className="h-4 w-4 accent-[#9c4a11]"
+                    className="h-4 w-4 accent-[var(--bb-primary)]"
                   />
                   Enable Promo Discounts Feature
                 </label>
@@ -804,9 +804,9 @@ export function SuperAdminCafesPage() {
 
             {/* Internal Support Notes */}
             {canSupport && (
-              <div className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] p-4 space-y-3">
+              <div className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-4 space-y-3">
                 <h3 className="text-sm font-bold flex items-center gap-2">
-                  <MessageSquarePlus className="h-4 w-4 text-[#9c4a11]" />
+                  <MessageSquarePlus className="h-4 w-4 text-[var(--bb-primary)]" />
                   Internal Cafe Notes
                 </h3>
                 <div className="flex gap-2">
@@ -838,11 +838,11 @@ export function SuperAdminCafesPage() {
                   {(detailData.notes || []).map((n) => (
                     <div
                       key={n.note_id}
-                      className="rounded-xl bg-[#fcf9f4] dark:bg-[#1a130e] border border-[#efe5d8] dark:border-[#362820] p-3 text-xs flex justify-between gap-2"
+                      className="rounded-[10px] bg-[var(--surface-bg)] border border-[var(--surface-border)] p-3 text-xs flex justify-between gap-2"
                     >
                       <div>
                         <p className="font-medium">{n.content}</p>
-                        <p className="text-[11px] text-[#845a3a] mt-0.5">
+                        <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
                           {n.author_name || 'Admin'} • {formatDateTime(n.created_at)}
                         </p>
                       </div>

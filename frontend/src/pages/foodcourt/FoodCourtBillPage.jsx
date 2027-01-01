@@ -74,7 +74,7 @@ export function FoodCourtBillPage() {
       <div className="no-print flex flex-wrap items-center justify-between gap-3">
         <Link
           to={`/fc/${foodCourtId}/orders/${fcOrderId}`}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#6d472c] hover:text-[#9c4a11] dark:text-[#d6c2b0]"
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--bb-primary)]"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to Order Tracking

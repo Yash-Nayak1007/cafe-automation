@@ -170,7 +170,7 @@ export function OrderTrackingPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           to={`${outletBase}/menu${!isStall && tableNo ? `?table=${encodeURIComponent(tableNo)}` : ''}`}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#6d472c] hover:text-[#9c4a11] dark:text-[#d6c2b0]"
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--bb-primary)]"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to Menu
@@ -178,7 +178,7 @@ export function OrderTrackingPage() {
 
         <div className="flex items-center gap-2">
           {!isTerminal && (
-            <span className="text-xs text-[#845a3a] dark:text-[#bc9e82]">
+            <span className="text-xs text-[var(--text-secondary)]">
               {lastUpdated ? `Synced ${formatTime(lastUpdated.toISOString())}` : 'Live polling'}
             </span>
           )}
@@ -204,26 +204,26 @@ export function OrderTrackingPage() {
       )}
 
       {/* Status Stepper Card */}
-      <section className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-5 sm:p-6 space-y-6 shadow-xs">
+      <section className="rounded-[var(--radius-card)] border border-[var(--surface-border)] bg-[var(--surface-card)] p-5 sm:p-6 space-y-6 shadow-[var(--shadow-card)]">
         {(order.token_label || order.pickup_code) && order.status !== 'cancelled' && (
-          <div className="rounded-2xl border-2 border-[#e5d5c1] dark:border-[#433227] bg-[#fcf9f4] dark:bg-[#1a130e] p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 items-center text-center sm:text-left">
+          <div className="rounded-[var(--radius-card)] border border-[var(--bb-primary-border)] bg-[var(--bb-primary-soft)] p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 items-center text-center sm:text-left">
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-[#845a3a] dark:text-[#bc9e82]">
+              <p className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
                 Your Order Token
               </p>
-              <p className="mt-1 text-4xl sm:text-5xl font-black tracking-tight text-[#27160c] dark:text-[#f6efe4]">
+              <p className="mt-1 text-4xl sm:text-5xl font-black tracking-tight text-[var(--text-primary)]">
                 {order.token_label || `#${order.order_id}`}
               </p>
             </div>
             {order.pickup_code && (
-              <div className="sm:border-l sm:border-[#e5d5c1] sm:dark:border-[#433227] sm:pl-5">
-                <p className="text-xs font-bold uppercase tracking-wider text-[#845a3a] dark:text-[#bc9e82]">
+              <div className="sm:border-l sm:border-[var(--bb-primary-border)] sm:pl-5">
+                <p className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
                   Counter Pickup Code
                 </p>
-                <p className="mt-1 text-3xl sm:text-4xl font-black tracking-widest text-[#9c4a11] dark:text-[#fdba74]">
+                <p className="mt-1 text-3xl sm:text-4xl font-black tracking-widest text-[var(--bb-primary-active)]">
                   {order.pickup_code}
                 </p>
-                <p className="mt-0.5 text-xs font-medium text-[#6d472c] dark:text-[#d6c2b0]">
+                <p className="mt-0.5 text-xs font-medium text-[var(--text-secondary)]">
                   Show this code at the counter when collecting.
                 </p>
               </div>
@@ -243,7 +243,7 @@ export function OrderTrackingPage() {
                 <Badge tone="info">RZP: {order.razorpay_payment_id}</Badge>
               )}
             </div>
-            <p className="mt-1 text-xs text-[#6d472c] dark:text-[#d6c2b0]">
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">
               Placed {formatDateTime(order.created_at)}
               {order.table_no ? ` • Table ${order.table_no}` : ' • Counter / Takeaway'}
             </p>
@@ -308,16 +308,16 @@ export function OrderTrackingPage() {
         />
 
         {canCustomerCancelOrder(order.status) && (
-          <p className="text-xs text-[#845a3a] dark:text-[#bc9e82]">
+          <p className="text-xs text-[var(--text-secondary)]">
             You can cancel this order only while its status is still <strong>Pending</strong>.
           </p>
         )}
       </section>
 
       {/* Order Items & Totals */}
-      <section className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-5 sm:p-6 space-y-4 shadow-xs">
+      <section className="rounded-[var(--radius-card)] border border-[var(--surface-border)] bg-[var(--surface-card)] p-5 sm:p-6 space-y-4 shadow-[var(--shadow-card)]">
         <h2 className="text-lg font-bold">Order Items</h2>
-        <ul className="divide-y divide-[#efe5d8] dark:divide-[#362820]">
+        <ul className="divide-y divide-[var(--surface-border)]">
           {(order.items || []).map((item) => (
             <li
               key={item.order_item_id}
@@ -329,41 +329,41 @@ export function OrderTrackingPage() {
                   {item.variant_snapshot ? ` (${item.variant_snapshot})` : ''}
                 </p>
                 {item.addons?.length > 0 && (
-                  <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">
+                  <p className="text-xs text-[var(--text-secondary)]">
                     Add-ons: {item.addons.map((a) => a.name_snapshot).join(', ')}
                   </p>
                 )}
                 {item.notes && (
-                  <p className="text-xs italic text-[#845a3a] dark:text-[#bc9e82]">
+                  <p className="text-xs italic text-[var(--bb-primary)]">
                     Note: “{item.notes}”
                   </p>
                 )}
               </div>
-              <span className="font-bold whitespace-nowrap">
+              <span className="font-bold whitespace-nowrap tabular-nums">
                 {formatCurrency(item.line_total, currency)}
               </span>
             </li>
           ))}
         </ul>
 
-        <div className="border-t border-[#e5d5c1] dark:border-[#433227] pt-3 space-y-1.5 text-sm">
-          <div className="flex justify-between text-[#6d472c] dark:text-[#d6c2b0]">
+        <div className="border-t border-[var(--surface-border)] pt-3 space-y-1.5 text-sm">
+          <div className="flex justify-between text-[var(--text-secondary)]">
             <span>Subtotal</span>
-            <span>{formatCurrency(order.subtotal, currency)}</span>
+            <span className="tabular-nums">{formatCurrency(order.subtotal, currency)}</span>
           </div>
           {Number(order.discount_amount) > 0 && (
-            <div className="flex justify-between text-[#15803d] dark:text-[#86efac] font-semibold">
+            <div className="flex justify-between text-[#16a34a] font-semibold">
               <span>Promo ({order.discount_code})</span>
-              <span>-{formatCurrency(order.discount_amount, currency)}</span>
+              <span className="tabular-nums">-{formatCurrency(order.discount_amount, currency)}</span>
             </div>
           )}
-          <div className="flex justify-between text-[#6d472c] dark:text-[#d6c2b0]">
+          <div className="flex justify-between text-[var(--text-secondary)]">
             <span>Tax</span>
-            <span>{formatCurrency(order.tax, currency)}</span>
+            <span className="tabular-nums">{formatCurrency(order.tax, currency)}</span>
           </div>
-          <div className="flex justify-between border-t border-[#e5d5c1] dark:border-[#433227] pt-2.5 text-base font-bold">
+          <div className="flex justify-between border-t border-[var(--surface-border)] pt-2.5 text-base font-bold">
             <span>Total</span>
-            <span>{formatCurrency(order.total, currency)}</span>
+            <span className="tabular-nums">{formatCurrency(order.total, currency)}</span>
           </div>
         </div>
       </section>

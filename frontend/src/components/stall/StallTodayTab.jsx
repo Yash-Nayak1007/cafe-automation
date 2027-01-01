@@ -91,7 +91,7 @@ export function StallTodayTab({ stall, isOwner, onStallUpdated }) {
     return (
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {Array.from({ length: 4 }).map((_, i) => (
-          <Skeleton key={i} className="h-28 w-full rounded-2xl" />
+          <Skeleton key={i} className="h-28 w-full rounded-[12px]" />
         ))}
       </div>
     )
@@ -109,7 +109,7 @@ export function StallTodayTab({ stall, isOwner, onStallUpdated }) {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-lg font-bold">Today&apos;s Stall Performance ({todayData?.date})</h2>
-          <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">
+          <p className="text-xs text-[var(--text-muted)]">
             Real-time orders, online vs counter collections, and per-stall QR access.
           </p>
         </div>
@@ -153,19 +153,19 @@ export function StallTodayTab({ stall, isOwner, onStallUpdated }) {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <section className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-5 space-y-4 shadow-xs">
+        <section className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-5 space-y-4 shadow-[var(--shadow-card)]">
           <h3 className="font-bold text-base">Per-Stall QR Code</h3>
           <div className="flex flex-col sm:flex-row items-center gap-5">
-            <div className="rounded-xl border border-[#e5d5c1] bg-white p-3 shrink-0">
+            <div className="rounded-[10px] border border-[var(--surface-border)] bg-white p-3 shrink-0">
               {qrData?.qr_url && (
-                <QRCodeCanvas value={qrData.qr_url} size={136} level="M" fgColor="#27160c" />
+                <QRCodeCanvas value={qrData.qr_url} size={136} level="M" fgColor="#18222F" />
               )}
             </div>
             <div className="space-y-3 min-w-0 flex-1 text-center sm:text-left">
-              <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">
+              <p className="text-xs text-[var(--text-muted)]">
                 Scan to order directly from <strong>{stall?.name}</strong>:
               </p>
-              <p className="text-xs font-mono break-all text-[#9c4a11] dark:text-[#fdba74]">
+              <p className="text-xs font-mono break-all text-[var(--bb-primary)]">
                 {qrData?.qr_url || `/s/${stall?.cafe_id}`}
               </p>
               <div className="flex flex-wrap gap-2 justify-center sm:justify-start">
@@ -198,7 +198,7 @@ export function StallTodayTab({ stall, isOwner, onStallUpdated }) {
         {isOwner && (
           <form
             onSubmit={handleSaveSettings}
-            className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-5 space-y-4 shadow-xs"
+            className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-5 space-y-4 shadow-[var(--shadow-card)]"
           >
             <h3 className="font-bold text-base">Tokens, Payment Incentive &amp; Priority</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

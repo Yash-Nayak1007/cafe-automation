@@ -209,18 +209,18 @@ export function QrManagementView({
     ctx.fillStyle = '#ffffff'
     ctx.fillRect(0, 0, exportCanvas.width, exportCanvas.height)
 
-    ctx.fillStyle = '#9c4a11'
+    ctx.fillStyle = '#2a9d9f'
     ctx.font = 'bold 14px sans-serif'
     ctx.textAlign = 'center'
     ctx.fillText(entityName.toUpperCase(), exportCanvas.width / 2, 30)
 
-    ctx.fillStyle = '#27160c'
+    ctx.fillStyle = '#18222f'
     ctx.font = 'bold 20px sans-serif'
     ctx.fillText(`Table ${table.table_no}`, exportCanvas.width / 2, 56)
 
     ctx.drawImage(srcCanvas, pad, headerHeight)
 
-    ctx.fillStyle = '#6d472c'
+    ctx.fillStyle = '#526273'
     ctx.font = '12px sans-serif'
     ctx.fillText('Scan to view menu & order', exportCanvas.width / 2, headerHeight + srcCanvas.height + 24)
 
@@ -251,7 +251,7 @@ export function QrManagementView({
 
       let yOffset = 58
       pdf.setFontSize(14)
-      pdf.setTextColor('#27160c')
+      pdf.setTextColor('#18222f')
       pdf.text(`${entityName} — Table QR Codes`, margin, 36)
 
       activeTables.forEach((table, index) => {
@@ -259,7 +259,7 @@ export function QrManagementView({
         if (index > 0 && slotOnPage === 0) {
           pdf.addPage()
           pdf.setFontSize(14)
-          pdf.setTextColor('#27160c')
+          pdf.setTextColor('#18222f')
           pdf.text(`${entityName} — Table QR Codes`, margin, 36)
         }
 
@@ -270,16 +270,16 @@ export function QrManagementView({
 
         if (y + cardH > pageH - 20) return
 
-        pdf.setDrawColor('#dbc2a3')
+        pdf.setDrawColor('#e4e9ec')
         pdf.setFillColor('#ffffff')
         pdf.roundedRect(x, y, cardW, cardH, 8, 8, 'FD')
 
         pdf.setFontSize(9)
-        pdf.setTextColor('#9c4a11')
+        pdf.setTextColor('#2a9d9f')
         pdf.text(entityName.slice(0, 26), x + cardW / 2, y + 18, { align: 'center' })
 
         pdf.setFontSize(13)
-        pdf.setTextColor('#27160c')
+        pdf.setTextColor('#18222f')
         pdf.text(`Table ${table.table_no}`, x + cardW / 2, y + 36, { align: 'center' })
 
         const canvas = getQrCanvas(table.table_id)
@@ -289,7 +289,7 @@ export function QrManagementView({
         }
 
         pdf.setFontSize(8)
-        pdf.setTextColor('#6d472c')
+        pdf.setTextColor('#526273')
         pdf.text('Scan to order', x + cardW / 2, y + 180, { align: 'center' })
         const shortUrl = buildTableUrl(table).replace(/^https?:\/\//, '')
         pdf.text(shortUrl.slice(0, 34), x + cardW / 2, y + 194, { align: 'center' })
@@ -309,7 +309,7 @@ export function QrManagementView({
       <div className="no-print flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Table QR Codes</h1>
-          <p className="text-sm text-[#6d472c] dark:text-[#d6c2b0]">
+          <p className="text-sm text-[var(--text-muted)]">
             Manage tables, preview QR codes for {entityName}, and download or print QR sheets.
           </p>
         </div>
@@ -359,10 +359,10 @@ export function QrManagementView({
       {!readOnly && (
         <form
           onSubmit={handleBulkGenerate}
-          className="no-print rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-5 shadow-xs space-y-3"
+          className="no-print rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-5 shadow-[var(--shadow-card)] space-y-3"
         >
           <div className="flex items-center gap-2">
-            <Layers className="h-4 w-4 text-[#9c4a11]" />
+            <Layers className="h-4 w-4 text-[var(--bb-primary)]" />
             <h2 className="text-base font-bold">Bulk Generate Tables (1..N)</h2>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
@@ -430,18 +430,18 @@ export function QrManagementView({
             return (
               <article
                 key={table.table_id}
-                className={`rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-5 flex flex-col items-center text-center gap-3 shadow-xs print:shadow-none print:break-inside-avoid ${
+                className={`rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-5 flex flex-col items-center text-center gap-3 shadow-[var(--shadow-card)] print:shadow-none print:break-inside-avoid ${
                   !table.is_active ? 'opacity-65' : ''
                 }`}
               >
                 <div className="w-full flex items-center justify-between gap-2">
                   <div className="text-left min-w-0">
-                    <p className="text-xs font-bold uppercase tracking-wider text-[#9c4a11] dark:text-[#fdba74] truncate">
+                    <p className="text-xs font-bold uppercase tracking-wider text-[var(--bb-primary)] truncate">
                       {entityName}
                     </p>
                     <h3 className="text-lg font-extrabold">Table {table.table_no}</h3>
                     {table.label && table.label !== `Table ${table.table_no}` && (
-                      <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0] truncate">
+                      <p className="text-xs text-[var(--text-muted)] truncate">
                         {table.label}
                       </p>
                     )}
@@ -451,7 +451,7 @@ export function QrManagementView({
                   </Badge>
                 </div>
 
-                <div className="rounded-2xl bg-white p-3 border border-[#efe5d8]">
+                <div className="rounded-[12px] bg-white p-3 border border-[var(--surface-border)]">
                   <QRCodeCanvas
                     value={url}
                     size={168}
@@ -461,11 +461,11 @@ export function QrManagementView({
                   />
                 </div>
 
-                <p className="text-[11px] font-mono text-[#6d472c] dark:text-[#d6c2b0] break-all">
+                <p className="text-[11px] font-mono text-[var(--text-muted)] break-all">
                   {url}
                 </p>
 
-                <div className="no-print w-full flex flex-wrap items-center justify-center gap-1.5 pt-2 border-t border-[#efe5d8] dark:border-[#362820]">
+                <div className="no-print w-full flex flex-wrap items-center justify-center gap-1.5 pt-2 border-t border-[var(--surface-border)]">
                   <Button
                     variant="outline"
                     size="sm"

@@ -135,7 +135,7 @@ export function KitchenBoardPage() {
   return (
     <div className="space-y-5">
       {/* Control Toolbar */}
-      <section className="rounded-2xl border border-[#dbc2a3] dark:border-[#3d2d23] bg-white dark:bg-[#1d1510] p-4 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+      <section className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-4 flex flex-wrap items-center justify-between gap-3 shadow-[var(--shadow-card)]">
         <div className="flex flex-wrap items-center gap-2">
           {[
             { id: '', label: `All Active (${counts.all})` },
@@ -147,10 +147,10 @@ export function KitchenBoardPage() {
               key={tab.id || 'all'}
               type="button"
               onClick={() => setStatusFilter(tab.id)}
-              className={`rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold min-h-[42px] cursor-pointer ${
+              className={`rounded-[10px] px-3.5 py-2 text-xs sm:text-sm font-semibold min-h-[42px] cursor-pointer transition-colors ${
                 statusFilter === tab.id
-                  ? 'bg-[#9c4a11] text-white dark:bg-[#b85d19]'
-                  : 'bg-[#f6efe4] text-[#553520] hover:bg-[#ebdcca] dark:bg-[#2d2119] dark:text-[#ebdcca]'
+                  ? 'bg-[var(--bb-primary)] text-white shadow-xs'
+                  : 'bg-[var(--surface-bg)] text-[var(--text-secondary)] border border-[var(--surface-border)] hover:bg-[var(--bb-primary-soft)] hover:text-[var(--bb-primary)]'
               }`}
             >
               {tab.label}
@@ -160,7 +160,7 @@ export function KitchenBoardPage() {
 
         <div className="flex flex-wrap items-center gap-2">
           {lastUpdated && (
-            <span className="text-xs font-medium text-[#845a3a] dark:text-[#bc9e82] mr-1">
+            <span className="text-xs font-medium text-[var(--text-muted)] mr-1">
               Updated {formatTime(lastUpdated.toISOString())}
             </span>
           )}
@@ -208,7 +208,7 @@ export function KitchenBoardPage() {
       {loading && orders.length === 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
           {Array.from({ length: 4 }).map((_, idx) => (
-            <Skeleton key={idx} className="h-72 w-full rounded-2xl" />
+            <Skeleton key={idx} className="h-72 w-full rounded-[12px]" />
           ))}
         </div>
       ) : error && orders.length === 0 ? (

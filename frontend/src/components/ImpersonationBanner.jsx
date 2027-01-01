@@ -17,7 +17,7 @@ export function ImpersonationBanner() {
   return (
     <div
       role="status"
-      className="no-print flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#fcd34d] bg-[#fef3c7] dark:bg-[#3a280c] dark:border-[#78350f] px-4 py-2.5 text-sm text-[#92400e] dark:text-[#fcd34d]"
+      className="no-print flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-card)] border border-[#fde68a] bg-[#fef3c7] dark:bg-[#33240c] dark:border-[#78350f] px-4 py-2.5 text-sm text-[#92400e] dark:text-[#fcd34d]"
     >
       <div className="flex items-center gap-2 min-w-0">
         <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />

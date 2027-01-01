@@ -24,11 +24,11 @@ export function KitchenLayout() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#f6efe4] dark:bg-[#120d0a] text-[#27160c] dark:text-[#f6efe4]">
-      <header className="sticky top-0 z-30 border-b border-[#dbc2a3] dark:border-[#3d2d23] bg-white dark:bg-[#1d1510] px-4 sm:px-6 py-3 shadow-xs">
+    <div className="min-h-screen flex flex-col bg-[var(--surface-bg)] text-[var(--text-primary)]">
+      <header className="sticky top-0 z-30 border-b border-[var(--surface-border)] bg-[var(--surface-card)] px-4 sm:px-6 py-3 shadow-[var(--shadow-card)]">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#9c4a11] text-white shrink-0">
+            <div className="flex h-11 w-11 items-center justify-center rounded-[10px] bg-[var(--bb-primary)] text-white shrink-0">
               <ChefHat className="h-6 w-6" aria-hidden="true" />
             </div>
             <div className="min-w-0">
@@ -38,7 +38,7 @@ export function KitchenLayout() {
                 </h1>
                 <Badge tone="accent">Kitchen Live</Badge>
               </div>
-              <p className="text-xs text-[#6d472c] dark:text-[#bc9e82] truncate">
+              <p className="text-xs text-[var(--text-muted)] truncate">
                 Signed in as {user?.name} ({user?.role})
               </p>
             </div>
@@ -48,7 +48,7 @@ export function KitchenLayout() {
             {canReturnToPortal && (
               <Link
                 to={portalRoute}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#dbc2a3] dark:border-[#433227] px-3 py-2 text-xs font-semibold text-[#553520] dark:text-[#f6efe4] hover:bg-[#f6efe4] dark:hover:bg-[#2d2119] min-h-[40px]"
+                className="inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--surface-border)] bg-[var(--surface-card)] px-3 py-2 text-xs font-semibold text-[var(--text-secondary)] hover:bg-[var(--surface-bg)] min-h-[40px] transition-colors"
               >
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                 Back to {user.role === 'owner' ? 'Owner' : 'Manager'}
@@ -56,7 +56,7 @@ export function KitchenLayout() {
             )}
             <Link
               to="/change-password"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#dbc2a3] dark:border-[#433227] px-3 py-2 text-xs font-semibold text-[#553520] dark:text-[#f6efe4] hover:bg-[#f6efe4] dark:hover:bg-[#2d2119] min-h-[40px]"
+              className="inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--surface-border)] bg-[var(--surface-card)] px-3 py-2 text-xs font-semibold text-[var(--text-secondary)] hover:bg-[var(--surface-bg)] min-h-[40px] transition-colors"
             >
               <KeyRound className="h-4 w-4" aria-hidden="true" />
               <span className="hidden sm:inline">Password</span>

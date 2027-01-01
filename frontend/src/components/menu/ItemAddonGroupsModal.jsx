@@ -56,7 +56,7 @@ function ItemAddonGroupsContent({
       }
     >
       {addonGroups.length === 0 ? (
-        <p className="text-sm text-[#845a3a] dark:text-[#bc9e82] py-4 text-center">
+        <p className="text-sm text-[var(--text-muted)] py-4 text-center">
           No add-on groups created yet. Create them in the Add-on Groups tab first.
         </p>
       ) : (
@@ -68,8 +68,8 @@ function ItemAddonGroupsContent({
                 key={group.group_id}
                 className={`flex items-center justify-between gap-3 rounded-xl border p-3.5 cursor-pointer ${
                   checked
-                    ? 'border-[#9c4a11] bg-[#fff7ed] dark:border-[#b85d19] dark:bg-[#332012]'
-                    : 'border-[#e5d5c1] dark:border-[#433227]'
+                    ? 'border-[var(--bb-primary)] bg-[var(--bb-primary-soft)]'
+                    : 'border-[var(--surface-border)] bg-[var(--surface-card)]'
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
@@ -77,11 +77,11 @@ function ItemAddonGroupsContent({
                     type="checkbox"
                     checked={checked}
                     onChange={() => toggleGroup(group.group_id)}
-                    className="h-4 w-4 accent-[#9c4a11]"
+                    className="h-4 w-4 accent-[var(--bb-primary)]"
                   />
                   <div className="min-w-0">
                     <p className="font-bold text-sm truncate">{group.name}</p>
-                    <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">
+                    <p className="text-xs text-[var(--text-muted)]">
                       Min {group.min_select} • Max {group.max_select} •{' '}
                       {group.addons?.length || 0} option(s)
                     </p>

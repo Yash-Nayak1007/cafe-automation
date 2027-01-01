@@ -409,12 +409,12 @@ export function ScanQrPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#fcf9f4] dark:bg-[#16100c] text-[#27160c] dark:text-[#f6efe4]">
-      <header className="border-b border-[#e5d5c1] dark:border-[#433227] bg-white/90 dark:bg-[#221913]/90 backdrop-blur-md sticky top-0 z-30">
+    <div className="min-h-screen flex flex-col bg-[var(--surface-bg)] text-[var(--text-primary)]">
+      <header className="border-b border-[var(--surface-border)] bg-[var(--surface-card)]/95 backdrop-blur-md sticky top-0 z-30">
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 py-3">
           <Link
             to="/"
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#6d472c] hover:text-[#9c4a11] dark:text-[#d6c2b0]"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--bb-primary)]"
           >
             <ArrowLeft className="h-4 w-4" />
             Back to Cafes
@@ -427,22 +427,22 @@ export function ScanQrPage() {
         <div className="text-center space-y-2">
           <Badge tone="accent">
             <QrCode className="h-3.5 w-3.5" />
-            In-App QR Scanner
+            Bite Byte QR Scanner
           </Badge>
           <h1 className="text-2xl font-bold tracking-tight">Scan your cafe or stall QR</h1>
-          <p className="text-sm text-[#6d472c] dark:text-[#d6c2b0]">
+          <p className="text-sm text-[var(--text-secondary)]">
             Point your camera at a table QR, food court QR, or individual stall QR code.
           </p>
         </div>
 
-        <section className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-5 space-y-4 shadow-sm">
+        <section className="rounded-[var(--radius-card)] border border-[var(--surface-border)] bg-[var(--surface-card)] p-5 space-y-4 shadow-[var(--shadow-card)]">
           {/* Keep html5-qrcode container separate from React conditional overlay children */}
-          <div className="relative w-full min-h-[260px] rounded-xl bg-[#f6efe4] dark:bg-[#1a130e] border border-dashed border-[#dbc2a3] dark:border-[#433227] overflow-hidden">
+          <div className="relative w-full min-h-[260px] rounded-[var(--radius-control)] bg-[var(--surface-bg)] border border-dashed border-[var(--surface-border-strong)] overflow-hidden">
             <div id={regionId} ref={regionElRef} className="w-full min-h-[260px]" />
             {!scanning && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-6 space-y-3 bg-[#f6efe4]/95 dark:bg-[#1a130e]/95">
-                <Camera className="h-10 w-10 text-[#9c4a11]" />
-                <p className="text-sm text-[#6d472c] dark:text-[#d6c2b0]">
+              <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-6 space-y-3 bg-[var(--surface-bg)]/95">
+                <Camera className="h-10 w-10 text-[var(--bb-primary)]" />
+                <p className="text-sm text-[var(--text-secondary)]">
                   {isNative
                     ? 'Tap Start Camera Scanner to launch the native Android QR scanner.'
                     : 'Camera preview is off. Tap Start Camera Scanner to allow camera access.'}
@@ -536,7 +536,7 @@ export function ScanQrPage() {
 
           <form
             onSubmit={handleManualSubmit}
-            className="pt-4 border-t border-[#efe5d8] dark:border-[#362820] space-y-3"
+            className="pt-4 border-t border-[var(--surface-border)] space-y-3"
           >
             <Input
               label="Or enter QR link / code manually"

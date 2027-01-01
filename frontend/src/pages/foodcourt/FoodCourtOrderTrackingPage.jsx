@@ -185,15 +185,15 @@ export function FoodCourtOrderTrackingPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           to={`/fc/${foodCourtId}${tableNo ? `?table=${encodeURIComponent(tableNo)}` : ''}`}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#6d472c] hover:text-[#9c4a11] dark:text-[#d6c2b0]"
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--bb-primary)]"
         >
           <ArrowLeft className="h-4 w-4" />
-          Back to Stalls & Menu
+          Back to Stalls &amp; Menu
         </Link>
 
         <div className="flex items-center gap-2">
           {!isTerminal && (
-            <span className="text-xs text-[#845a3a] dark:text-[#bc9e82]">
+            <span className="text-xs text-[var(--text-secondary)]">
               {lastUpdated ? `Synced ${formatTime(lastUpdated.toISOString())}` : 'Live polling'}
             </span>
           )}
@@ -242,7 +242,7 @@ export function FoodCourtOrderTrackingPage() {
       )}
 
       {/* Parent Order Summary */}
-      <section className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-5 sm:p-6 space-y-4 shadow-xs">
+      <section className="rounded-[var(--radius-card)] border border-[var(--surface-border)] bg-[var(--surface-card)] p-5 sm:p-6 space-y-4 shadow-[var(--shadow-card)]">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -255,7 +255,7 @@ export function FoodCourtOrderTrackingPage() {
                 <Badge tone="info">RZP: {fcOrder.razorpay_payment_id}</Badge>
               )}
             </div>
-            <p className="mt-1 text-xs text-[#6d472c] dark:text-[#d6c2b0]">
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">
               Placed {formatDateTime(fcOrder.created_at)}
               {fcOrder.table_no ? ` • Table ${fcOrder.table_no}` : ' • Counter / Takeaway'} •{' '}
               {fcOrder.sub_orders?.length || 0} stall(s)
@@ -286,24 +286,24 @@ export function FoodCourtOrderTrackingPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-[#efe5d8] dark:border-[#362820] text-sm">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-[var(--surface-border)] text-sm">
           <div>
-            <p className="text-xs text-[#845a3a] dark:text-[#bc9e82]">Subtotal</p>
+            <p className="text-xs text-[var(--text-secondary)]">Subtotal</p>
             <p className="font-bold">{formatCurrency(fcOrder.subtotal, currency)}</p>
           </div>
           <div>
-            <p className="text-xs text-[#845a3a] dark:text-[#bc9e82]">Discounts</p>
-            <p className="font-bold text-[#15803d]">
+            <p className="text-xs text-[var(--text-secondary)]">Discounts</p>
+            <p className="font-bold text-[#16a34a]">
               -{formatCurrency(fcOrder.discount_amount, currency)}
             </p>
           </div>
           <div>
-            <p className="text-xs text-[#845a3a] dark:text-[#bc9e82]">Tax</p>
+            <p className="text-xs text-[var(--text-secondary)]">Tax</p>
             <p className="font-bold">{formatCurrency(fcOrder.tax, currency)}</p>
           </div>
           <div>
-            <p className="text-xs text-[#845a3a] dark:text-[#bc9e82]">Grand Total</p>
-            <p className="font-bold text-base text-[#9c4a11] dark:text-[#fdba74]">
+            <p className="text-xs text-[var(--text-secondary)]">Grand Total</p>
+            <p className="font-bold text-base text-[var(--bb-primary)]">
               {formatCurrency(fcOrder.total, currency)}
             </p>
           </div>
@@ -322,11 +322,11 @@ export function FoodCourtOrderTrackingPage() {
           return (
             <section
               key={sub.order_id}
-              className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-5 sm:p-6 space-y-5 shadow-xs"
+              className="rounded-[var(--radius-card)] border border-[var(--surface-border)] bg-[var(--surface-card)] p-5 sm:p-6 space-y-5 shadow-[var(--shadow-card)]"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex items-center gap-2.5">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#f6efe4] dark:bg-[#2d2119] text-[#9c4a11]">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-[var(--bb-primary-soft)] text-[var(--bb-primary)]">
                     <Store className="h-5 w-5" />
                   </div>
                   <div>
@@ -336,15 +336,15 @@ export function FoodCourtOrderTrackingPage() {
                         {subStatus.label}
                       </Badge>
                     </div>
-                    <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">
+                    <p className="text-xs text-[var(--text-secondary)]">
                       Token:{' '}
-                      <strong className="font-black text-[#27160c] dark:text-[#f6efe4]">
+                      <strong className="font-black text-[var(--text-primary)]">
                         {sub.token_label || `#${sub.order_id}`}
                       </strong>
                       {sub.pickup_code ? (
                         <>
                           {' '}• Pickup Code:{' '}
-                          <strong className="font-black tracking-wider text-[#9c4a11] dark:text-[#fdba74]">
+                          <strong className="font-black tracking-wider text-[var(--bb-primary)]">
                             {sub.pickup_code}
                           </strong>{' '}
                           (Show at counter)
@@ -378,7 +378,7 @@ export function FoodCourtOrderTrackingPage() {
                 cancelled={sub.status === 'cancelled'}
               />
 
-              <ul className="divide-y divide-[#efe5d8] dark:divide-[#362820]">
+              <ul className="divide-y divide-[var(--surface-border)]">
                 {(sub.items || []).map((item) => (
                   <li
                     key={item.order_item_id}
@@ -390,12 +390,12 @@ export function FoodCourtOrderTrackingPage() {
                         {item.variant_snapshot ? ` (${item.variant_snapshot})` : ''}
                       </p>
                       {item.addons?.length > 0 && (
-                        <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">
+                        <p className="text-xs text-[var(--text-secondary)]">
                           Add-ons: {item.addons.map((a) => a.name_snapshot).join(', ')}
                         </p>
                       )}
                       {item.notes && (
-                        <p className="text-xs italic text-[#845a3a] dark:text-[#bc9e82]">
+                        <p className="text-xs italic text-[var(--bb-primary)]">
                           Note: “{item.notes}”
                         </p>
                       )}

@@ -80,8 +80,8 @@ export function StallConsolePage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#f6efe4] dark:bg-[#120d0a] text-[#27160c] dark:text-[#f6efe4]">
-      <header className="no-print sticky top-0 z-30 border-b border-[#dbc2a3] dark:border-[#3d2d23] bg-white/95 dark:bg-[#1d1510]/95 backdrop-blur-md">
+    <div className="min-h-screen flex flex-col bg-[var(--surface-bg)] text-[var(--text-primary)]">
+      <header className="no-print sticky top-0 z-30 border-b border-[var(--surface-border)] bg-[var(--surface-card)]/95 backdrop-blur-md">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 py-3 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
@@ -89,10 +89,10 @@ export function StallConsolePage() {
                 <img
                   src={cafe.logo_url}
                   alt={cafe.name}
-                  className="h-11 w-11 rounded-xl object-cover border border-[#e5d5c1] shrink-0"
+                  className="h-11 w-11 rounded-[10px] object-cover border border-[var(--surface-border)] shrink-0"
                 />
               ) : (
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#9c4a11] text-white shrink-0">
+                <div className="flex h-11 w-11 items-center justify-center rounded-[10px] bg-[var(--bb-primary)] text-white shrink-0">
                   <Store className="h-6 w-6" aria-hidden="true" />
                 </div>
               )}
@@ -106,7 +106,7 @@ export function StallConsolePage() {
                     {cafe?.is_open !== false ? 'Open' : 'Closed'}
                   </Badge>
                 </div>
-                <p className="text-xs text-[#6d472c] dark:text-[#bc9e82] truncate">
+                <p className="text-xs text-[var(--text-muted)] truncate">
                   {user?.name} ({user?.role}) • Single-Page Stall Console
                 </p>
               </div>
@@ -128,7 +128,7 @@ export function StallConsolePage() {
                   to={`/s/${cafe.cafe_id}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#dbc2a3] dark:border-[#433227] px-3 py-2 text-xs font-semibold text-[#553520] dark:text-[#f6efe4] hover:bg-[#f6efe4] dark:hover:bg-[#2d2119] min-h-[38px]"
+                  className="inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--surface-border)] bg-[var(--surface-card)] px-3 py-2 text-xs font-semibold text-[var(--text-secondary)] hover:bg-[var(--surface-bg)] min-h-[38px] transition-colors"
                 >
                   <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
                   <span className="hidden sm:inline">Stall Page</span>
@@ -136,7 +136,7 @@ export function StallConsolePage() {
               )}
               <Link
                 to="/change-password"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#dbc2a3] dark:border-[#433227] px-3 py-2 text-xs font-semibold text-[#553520] dark:text-[#f6efe4] hover:bg-[#f6efe4] dark:hover:bg-[#2d2119] min-h-[38px]"
+                className="inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--surface-border)] bg-[var(--surface-card)] px-3 py-2 text-xs font-semibold text-[var(--text-secondary)] hover:bg-[var(--surface-bg)] min-h-[38px] transition-colors"
               >
                 <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
                 <span className="hidden sm:inline">Password</span>
@@ -163,10 +163,10 @@ export function StallConsolePage() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold min-h-[44px] cursor-pointer transition-colors ${
+                  className={`inline-flex items-center gap-2 rounded-[10px] px-4 py-2.5 text-sm font-semibold min-h-[44px] cursor-pointer transition-colors ${
                     isActive
-                      ? 'bg-[#9c4a11] text-white shadow-xs dark:bg-[#b85d19]'
-                      : 'bg-[#fcf9f4] text-[#553520] hover:bg-[#ebdcca] dark:bg-[#281d16] dark:text-[#ebdcca] border border-[#e5d5c1] dark:border-[#433227]'
+                      ? 'bg-[var(--bb-primary)] text-white shadow-xs'
+                      : 'bg-[var(--surface-card)] text-[var(--text-secondary)] hover:bg-[var(--bb-primary-soft)] hover:text-[var(--bb-primary)] border border-[var(--surface-border)]'
                   }`}
                 >
                   <Icon className="h-4 w-4" aria-hidden="true" />

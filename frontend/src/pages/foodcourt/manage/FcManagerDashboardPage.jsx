@@ -98,14 +98,14 @@ export function FcManagerDashboardPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Food Court Overview</h1>
-          <p className="text-sm text-[#6d472c] dark:text-[#d6c2b0]">
+          <p className="text-sm text-[var(--text-muted)]">
             Real-time cross-stall sales, order volume, and customer footfall.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           {lastUpdated && (
-            <span className="text-xs text-[#845a3a] dark:text-[#bc9e82]">
+            <span className="text-xs text-[var(--text-muted)]">
               Synced {formatTime(lastUpdated.toISOString())}
             </span>
           )}
@@ -152,10 +152,10 @@ export function FcManagerDashboardPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <section className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-5 space-y-4 shadow-xs">
+        <section className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-5 space-y-4 shadow-[var(--shadow-card)]">
           <div>
             <h2 className="text-lg font-bold">Per-Stall Revenue Comparison</h2>
-            <p className="text-xs text-[#845a3a] dark:text-[#bc9e82]">
+            <p className="text-xs text-[var(--text-muted)]">
               Last 30 days non-cancelled revenue across stalls
             </p>
           </div>
@@ -165,9 +165,9 @@ export function FcManagerDashboardPage() {
             <div className="h-72 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={stalls} margin={{ top: 10, right: 12, left: 0, bottom: 16 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e5d5c1" opacity={0.5} />
-                  <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#845a3a' }} />
-                  <YAxis tick={{ fontSize: 12, fill: '#845a3a' }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e4e9ec" opacity={0.7} />
+                  <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#64748b' }} />
+                  <YAxis tick={{ fontSize: 12, fill: '#64748b' }} />
                   <Tooltip
                     formatter={(val, name) =>
                       name === 'revenue'
@@ -175,17 +175,17 @@ export function FcManagerDashboardPage() {
                         : [val, 'Orders']
                     }
                   />
-                  <Bar dataKey="revenue" name="revenue" fill="#9c4a11" radius={[8, 8, 0, 0]} />
+                  <Bar dataKey="revenue" name="revenue" fill="#2a9d9f" radius={[8, 8, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
           )}
         </section>
 
-        <section className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-5 space-y-4 shadow-xs">
+        <section className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-5 space-y-4 shadow-[var(--shadow-card)]">
           <div>
             <h2 className="text-lg font-bold">Daily Food Court Trend</h2>
-            <p className="text-xs text-[#845a3a] dark:text-[#bc9e82]">
+            <p className="text-xs text-[var(--text-muted)]">
               Combined daily sales across all stalls
             </p>
           </div>
@@ -195,15 +195,15 @@ export function FcManagerDashboardPage() {
             <div className="h-72 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={dailyTrend} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e5d5c1" opacity={0.5} />
-                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#845a3a' }} />
-                  <YAxis tick={{ fontSize: 12, fill: '#845a3a' }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e4e9ec" opacity={0.7} />
+                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#64748b' }} />
+                  <YAxis tick={{ fontSize: 12, fill: '#64748b' }} />
                   <Tooltip formatter={(val) => [formatCurrency(val), 'Revenue']} />
                   <Area
                     type="monotone"
                     dataKey="revenue"
-                    stroke="#9c4a11"
-                    fill="#b85d19"
+                    stroke="#2a9d9f"
+                    fill="#38b2ac"
                     fillOpacity={0.25}
                   />
                 </AreaChart>
@@ -213,12 +213,12 @@ export function FcManagerDashboardPage() {
         </section>
       </div>
 
-      <section className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-5 space-y-4 shadow-xs">
+      <section className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-5 space-y-4 shadow-[var(--shadow-card)]">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-lg font-bold">Recent Orders Across All Stalls</h2>
           <Link
             to="/foodcourt/manage/orders"
-            className="text-xs font-bold text-[#9c4a11] hover:underline dark:text-[#fdba74]"
+            className="text-xs font-bold text-[var(--bb-primary)] hover:underline"
           >
             View All Orders →
           </Link>
@@ -236,7 +236,7 @@ export function FcManagerDashboardPage() {
               return (
                 <div
                   key={order.order_id}
-                  className="rounded-xl border border-[#efe5d8] dark:border-[#362820] bg-[#fcf9f4] dark:bg-[#1a130e] p-3.5 flex items-center justify-between gap-2"
+                  className="rounded-[10px] border border-[var(--surface-border)] bg-[var(--surface-bg)] p-3.5 flex items-center justify-between gap-2"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
@@ -245,10 +245,10 @@ export function FcManagerDashboardPage() {
                         {meta.label}
                       </Badge>
                     </div>
-                    <p className="text-xs font-semibold text-[#9c4a11] dark:text-[#fdba74] truncate mt-0.5">
+                    <p className="text-xs font-semibold text-[var(--bb-primary)] truncate mt-0.5">
                       {order.cafe_name}
                     </p>
-                    <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">
+                    <p className="text-xs text-[var(--text-muted)]">
                       {order.table_no ? `Table ${order.table_no}` : 'Counter'} •{' '}
                       {formatTime(order.created_at)}
                     </p>

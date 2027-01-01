@@ -153,7 +153,7 @@ function OrderDetailContent({
         }
       >
         <div className="space-y-6">
-          <div className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-[#fcf9f4] dark:bg-[#1a130e] p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-bg)] p-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone={statusMeta.tone} dot>
                 {statusMeta.label}
@@ -176,10 +176,10 @@ function OrderDetailContent({
           </div>
 
           <div className="space-y-2.5">
-            <h3 className="text-sm font-bold uppercase tracking-wider text-[#6d472c] dark:text-[#d6c2b0]">
+            <h3 className="text-sm font-bold uppercase tracking-wider text-[var(--text-muted)]">
               Items ({order.items?.length || 0})
             </h3>
-            <div className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] divide-y divide-[#efe5d8] dark:divide-[#362820]">
+            <div className="rounded-[12px] border border-[var(--surface-border)] divide-y divide-[var(--surface-border)]">
               {(order.items || []).map((item) => (
                 <div key={item.order_item_id} className="p-3.5 flex justify-between gap-3 text-sm">
                   <div>
@@ -188,7 +188,7 @@ function OrderDetailContent({
                       {item.variant_snapshot ? ` (${item.variant_snapshot})` : ''}
                     </p>
                     {item.addons?.length > 0 && (
-                      <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">
+                      <p className="text-xs text-[var(--text-muted)]">
                         +{' '}
                         {item.addons
                           .map((a) => `${a.name_snapshot} (${formatCurrency(a.price_snapshot, currency)})`)
@@ -196,7 +196,7 @@ function OrderDetailContent({
                       </p>
                     )}
                     {item.notes && (
-                      <p className="text-xs italic text-[#845a3a] dark:text-[#bc9e82] mt-0.5">
+                      <p className="text-xs italic text-[var(--bb-primary)] mt-0.5">
                         Note: “{item.notes}”
                       </p>
                     )}
@@ -208,7 +208,7 @@ function OrderDetailContent({
               ))}
             </div>
 
-            <div className="rounded-xl bg-[#f6efe4] dark:bg-[#2d2119] p-3.5 space-y-1 text-sm">
+            <div className="rounded-[10px] bg-[var(--surface-bg)] border border-[var(--surface-border)] p-3.5 space-y-1 text-sm">
               <div className="flex justify-between">
                 <span>Subtotal</span>
                 <span>{formatCurrency(order.subtotal, currency)}</span>
@@ -223,7 +223,7 @@ function OrderDetailContent({
                 <span>Tax</span>
                 <span>{formatCurrency(order.tax, currency)}</span>
               </div>
-              <div className="flex justify-between font-bold text-base border-t border-[#dbc2a3] dark:border-[#433227] pt-1.5">
+              <div className="flex justify-between font-bold text-base border-t border-[var(--surface-border)] pt-1.5">
                 <span>Total</span>
                 <span>{formatCurrency(order.total, currency)}</span>
               </div>
@@ -232,7 +232,7 @@ function OrderDetailContent({
 
           <form
             onSubmit={handleSavePayment}
-            className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] p-4 space-y-3"
+            className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-4 space-y-3"
           >
             <h3 className="text-sm font-bold">Payment Settlement</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -274,7 +274,7 @@ function OrderDetailContent({
 
           <form
             onSubmit={handleSaveCustomerInfo}
-            className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] p-4 space-y-3"
+            className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-4 space-y-3"
           >
             <h3 className="text-sm font-bold">Guest & Table Details</h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

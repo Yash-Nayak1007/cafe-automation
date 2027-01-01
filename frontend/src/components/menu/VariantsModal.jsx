@@ -121,9 +121,9 @@ function VariantsContent({ onClose, item, roleApi, currency, onChanged }) {
 
         <form
           onSubmit={handleAdd}
-          className="rounded-xl border border-[#e5d5c1] dark:border-[#433227] bg-[#fcf9f4] dark:bg-[#1a130e] p-3.5 space-y-3"
+          className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-bg)] p-3.5 space-y-3"
         >
-          <p className="text-xs font-bold uppercase tracking-wider text-[#6d472c] dark:text-[#d6c2b0]">
+          <p className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
             Add New Variant
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -150,7 +150,7 @@ function VariantsContent({ onClose, item, roleApi, currency, onChanged }) {
                 type="checkbox"
                 checked={newDefault}
                 onChange={(e) => setNewDefault(e.target.checked)}
-                className="h-4 w-4 accent-[#9c4a11]"
+                className="h-4 w-4 accent-[var(--bb-primary)]"
               />
               Set as default variant
             </label>
@@ -166,7 +166,7 @@ function VariantsContent({ onClose, item, roleApi, currency, onChanged }) {
             <Skeleton className="h-12 w-full rounded-xl" />
           </div>
         ) : variants.length === 0 ? (
-          <p className="text-sm text-center text-[#845a3a] dark:text-[#bc9e82] py-4">
+          <p className="text-sm text-center text-[var(--text-muted)] py-4">
             No variants configured. Customers will order at the item base price.
           </p>
         ) : (
@@ -174,7 +174,7 @@ function VariantsContent({ onClose, item, roleApi, currency, onChanged }) {
             {variants.map((v) => (
               <div
                 key={v.variant_id}
-                className="flex items-center justify-between gap-3 rounded-xl border border-[#e5d5c1] dark:border-[#433227] px-3.5 py-2.5"
+                className="flex items-center justify-between gap-3 rounded-[10px] border border-[var(--surface-border)] bg-[var(--surface-card)] px-3.5 py-2.5"
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="font-bold text-sm truncate">{v.label}</span>

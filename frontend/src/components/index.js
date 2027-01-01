@@ -1,5 +1,6 @@
 export { Badge } from './ui/Badge'
 export { Button } from './ui/Button'
+export { Card } from './ui/Card'
 export { ConfirmDialog } from './ui/ConfirmDialog'
 export { Drawer } from './ui/Drawer'
 export { EmptyState } from './ui/EmptyState'

@@ -88,6 +88,7 @@ def create_app(config_name: str | None = None) -> Flask:
         food_court_bp,
         manager_bp,
         owner_bp,
+        payment_bp,
         stall_bp,
         super_admin_bp,
     )
@@ -99,6 +100,7 @@ def create_app(config_name: str | None = None) -> Flask:
     app.register_blueprint(manager_bp)
     app.register_blueprint(customer_bp)
     app.register_blueprint(food_court_bp)
+    app.register_blueprint(payment_bp)
     app.register_blueprint(stall_bp)
     app.register_blueprint(super_admin_bp)
 

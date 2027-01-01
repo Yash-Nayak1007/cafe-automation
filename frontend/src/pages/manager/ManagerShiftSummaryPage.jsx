@@ -1,9 +1,9 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   AlertTriangle,
   Banknote,
-  CheckCircle2,
   ClipboardList,
+  IndianRupee,
   RefreshCw,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -18,22 +18,29 @@ import {
   StatCard,
 } from '../../components'
 import { OrderDetailDrawer } from '../../components/orders/OrderDetailDrawer'
+import { PosRegisterPanel } from '../../components/pos/PosRegisterPanel'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { usePolling } from '../../hooks/usePolling'
+import { useStaffShell } from '../../layouts/StaffShellContext'
 import { useAuthStore } from '../../store/authStore'
 import { parseApiError } from '../../utils/apiErrors'
 import { formatCurrency, formatTime } from '../../utils/formatters'
 import { ORDER_STATUS_META } from '../../utils/orderHelpers'
 
 export function ManagerShiftSummaryPage() {
-  useDocumentTitle('Shift Summary')
+  useDocumentTitle('POS & Shift Dashboard')
   const cafe = useAuthStore((s) => s.cafe)
   const currency = cafe?.currency || 'INR'
+  const { searchQuery, setSearchQuery, setSearchPlaceholder } = useStaffShell()
 
   const [summary, setSummary] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [selectedOrder, setSelectedOrder] = useState(null)
+
+  useEffect(() => {
+    setSearchPlaceholder('Search menu items...')
+  }, [setSearchPlaceholder])
 
   const loadSummary = useCallback(async () => {
     try {
@@ -83,13 +90,13 @@ export function ManagerShiftSummaryPage() {
 
   if (loading && !summary) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-5">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-28 w-full rounded-2xl" />
+            <Skeleton key={i} className="h-28 w-full rounded-[12px]" />
           ))}
         </div>
-        <Skeleton className="h-64 w-full rounded-2xl" />
+        <Skeleton className="h-96 w-full rounded-[12px]" />
       </div>
     )
   }
@@ -105,34 +112,16 @@ export function ManagerShiftSummaryPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Shift Summary</h1>
-          <p className="text-sm text-[#6d472c] dark:text-[#d6c2b0]">
-            Real-time floor overview for open tickets, unpaid bills, and stock alerts.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {lastUpdated && (
-            <span className="text-xs text-[#845a3a] dark:text-[#bc9e82]">
-              Synced {formatTime(lastUpdated.toISOString())}
-            </span>
-          )}
-          <Button
-            variant="outline"
-            size="sm"
-            loading={isRefreshing}
-            onClick={refreshNow}
-            leftIcon={<RefreshCw className="h-4 w-4" />}
-          >
-            Refresh
-          </Button>
-        </div>
-      </div>
-
-      {/* KPI Cards */}
+      {/* KPI Cards from GET /manager/shift-summary (Customers & Avg. Order Value hidden: no API on shift-summary) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard
+          label="Today's Sales"
+          value={formatCurrency(today.revenue, currency)}
+          subtext={`${today.completed_count} served • ${today.cancelled_count} cancelled`}
+          icon={IndianRupee}
+          tone="accent"
+          trendTone="positive"
+        />
         <StatCard
           label="Open Tickets"
           value={openTickets.total}
@@ -148,144 +137,180 @@ export function ManagerShiftSummaryPage() {
           tone="warning"
         />
         <StatCard
-          label="Today's Revenue"
-          value={formatCurrency(today.revenue, currency)}
-          subtext={`${today.completed_count} served • ${today.cancelled_count} cancelled`}
-          icon={CheckCircle2}
-          tone="success"
-        />
-        <StatCard
           label="Out of Stock"
           value={outOfStock.items_count + outOfStock.addons_count}
           subtext={`${outOfStock.items_count} item(s) • ${outOfStock.addons_count} add-on(s)`}
           icon={AlertTriangle}
+          tone="default"
         />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Open Tickets */}
-        <section className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-5 space-y-4 shadow-xs">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold">Open Tickets ({openTickets.total})</h2>
-            <Link to="/kitchen" className="text-xs font-bold text-[#9c4a11] hover:underline dark:text-[#fdba74]">
-              Open Kitchen Board →
-            </Link>
-          </div>
+      {/* Primary Two-Panel POS Register */}
+      <PosRegisterPanel
+        roleApi={managerApi}
+        cafe={cafe}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        onOrderCompleted={refreshNow}
+      />
 
-          {openTickets.orders.length === 0 ? (
-            <EmptyState title="All caught up" description="No open kitchen tickets right now." />
-          ) : (
-            <div className="space-y-2.5">
-              {openTickets.orders.map((order) => {
-                const meta = ORDER_STATUS_META[order.status] || {
-                  label: order.status,
-                  tone: 'neutral',
-                }
-                return (
+      {/* Shift Floor Overview */}
+      <section className="space-y-4 pt-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-lg font-bold text-[var(--text-primary)]">Shift Floor Overview</h3>
+            <p className="text-xs text-[var(--text-secondary)]">
+              Open kitchen tickets, unpaid counter bills, and quick stock recovery.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            {lastUpdated && (
+              <span className="text-xs text-[var(--text-secondary)]">
+                Synced {formatTime(lastUpdated.toISOString())}
+              </span>
+            )}
+            <Button
+              variant="outline"
+              size="sm"
+              loading={isRefreshing}
+              onClick={refreshNow}
+              leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+            >
+              Refresh
+            </Button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          {/* Open Tickets */}
+          <section className="rounded-[var(--radius-card)] border border-[var(--surface-border)] bg-[var(--surface-card)] p-5 space-y-4 shadow-[var(--shadow-card)]">
+            <div className="flex items-center justify-between">
+              <h4 className="text-base font-bold">Open Tickets ({openTickets.total})</h4>
+              <Link
+                to="/kitchen"
+                className="text-xs font-semibold text-[var(--bb-primary)] hover:underline"
+              >
+                Open Kitchen Board →
+              </Link>
+            </div>
+
+            {openTickets.orders.length === 0 ? (
+              <EmptyState title="All caught up" description="No open kitchen tickets right now." />
+            ) : (
+              <div className="space-y-2.5">
+                {openTickets.orders.map((order) => {
+                  const meta = ORDER_STATUS_META[order.status] || {
+                    label: order.status,
+                    tone: 'neutral',
+                  }
+                  return (
+                    <button
+                      key={order.order_id}
+                      type="button"
+                      onClick={() => openOrderDrawer(order.order_id)}
+                      className="w-full text-left rounded-[10px] border border-[var(--surface-border)] hover:bg-[var(--surface-bg)] p-3 flex items-center justify-between gap-3 cursor-pointer"
+                    >
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-sm">Order #{order.order_id}</span>
+                          <Badge tone={meta.tone} dot>
+                            {meta.label}
+                          </Badge>
+                        </div>
+                        <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                          {order.table_no ? `Table ${order.table_no}` : 'Counter'} •{' '}
+                          {order.customer_name || 'Guest'} • {formatTime(order.created_at)}
+                        </p>
+                      </div>
+                      <span className="font-bold text-sm tabular-nums">
+                        {formatCurrency(order.total, currency)}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* Unpaid Bills */}
+          <section className="rounded-[var(--radius-card)] border border-[var(--surface-border)] bg-[var(--surface-card)] p-5 space-y-4 shadow-[var(--shadow-card)]">
+            <div className="flex items-center justify-between">
+              <h4 className="text-base font-bold">Unpaid Bills ({unpaid.count})</h4>
+              <Link
+                to="/manager/orders"
+                className="text-xs font-semibold text-[var(--bb-primary)] hover:underline"
+              >
+                All Orders →
+              </Link>
+            </div>
+
+            {unpaid.orders.length === 0 ? (
+              <EmptyState title="No unpaid bills" description="All active orders have been settled." />
+            ) : (
+              <div className="space-y-2.5">
+                {unpaid.orders.map((order) => (
                   <button
                     key={order.order_id}
                     type="button"
                     onClick={() => openOrderDrawer(order.order_id)}
-                    className="w-full text-left rounded-xl border border-[#efe5d8] dark:border-[#362820] hover:bg-[#fcf9f4] dark:hover:bg-[#2a1f18] p-3 flex items-center justify-between gap-3 cursor-pointer"
+                    className="w-full text-left rounded-[10px] border border-[var(--surface-border)] hover:bg-[var(--surface-bg)] p-3 flex items-center justify-between gap-3 cursor-pointer"
                   >
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="font-bold text-sm">Order #{order.order_id}</span>
-                        <Badge tone={meta.tone} dot>
-                          {meta.label}
-                        </Badge>
+                        <Badge tone="warning">{order.payment_status}</Badge>
                       </div>
-                      <p className="text-xs text-[#845a3a] dark:text-[#bc9e82] mt-0.5">
+                      <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                         {order.table_no ? `Table ${order.table_no}` : 'Counter'} •{' '}
-                        {order.customer_name || 'Guest'} • {formatTime(order.created_at)}
+                        {order.customer_phone || order.customer_name || 'Guest'}
                       </p>
                     </div>
-                    <span className="font-bold text-sm">
+                    <span className="font-bold text-sm text-[var(--bb-primary)] tabular-nums">
                       {formatCurrency(order.total, currency)}
                     </span>
                   </button>
-                )
-              })}
-            </div>
-          )}
-        </section>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
 
-        {/* Unpaid Bills */}
-        <section className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-5 space-y-4 shadow-xs">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold">Unpaid Bills ({unpaid.count})</h2>
-            <Link to="/manager/orders" className="text-xs font-bold text-[#9c4a11] hover:underline dark:text-[#fdba74]">
-              All Orders →
-            </Link>
-          </div>
-
-          {unpaid.orders.length === 0 ? (
-            <EmptyState title="No unpaid bills" description="All active orders have been settled." />
-          ) : (
-            <div className="space-y-2.5">
-              {unpaid.orders.map((order) => (
-                <button
-                  key={order.order_id}
-                  type="button"
-                  onClick={() => openOrderDrawer(order.order_id)}
-                  className="w-full text-left rounded-xl border border-[#efe5d8] dark:border-[#362820] hover:bg-[#fcf9f4] dark:hover:bg-[#2a1f18] p-3 flex items-center justify-between gap-3 cursor-pointer"
+        {(outOfStock.items.length > 0 || outOfStock.addons.length > 0) && (
+          <section className="rounded-[var(--radius-card)] border border-[var(--surface-border)] bg-[var(--surface-card)] p-5 space-y-4 shadow-[var(--shadow-card)]">
+            <h4 className="text-base font-bold">Out-of-Stock Items &amp; Add-ons</h4>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {outOfStock.items.map((item) => (
+                <div
+                  key={`oos-item-${item.item_id}`}
+                  className="flex items-center justify-between gap-3 rounded-[10px] border border-[#fecaca] dark:border-[#7f1d1d] bg-[#fef2f2] dark:bg-[#2c1215] px-3.5 py-2.5"
                 >
                   <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-sm">Order #{order.order_id}</span>
-                      <Badge tone="warning">{order.payment_status}</Badge>
-                    </div>
-                    <p className="text-xs text-[#845a3a] dark:text-[#bc9e82] mt-0.5">
-                      {order.table_no ? `Table ${order.table_no}` : 'Counter'} •{' '}
-                      {order.customer_phone || order.customer_name || 'Guest'}
-                    </p>
+                    <p className="text-sm font-bold">{item.name}</p>
+                    <p className="text-xs text-[#b91c1c] dark:text-[#fca5a5]">Menu Item</p>
                   </div>
-                  <span className="font-bold text-sm text-[#9c4a11] dark:text-[#fdba74]">
-                    {formatCurrency(order.total, currency)}
-                  </span>
-                </button>
+                  <Button size="sm" variant="secondary" onClick={() => handleRestockItem(item.item_id)}>
+                    Mark In Stock
+                  </Button>
+                </div>
+              ))}
+              {outOfStock.addons.map((addon) => (
+                <div
+                  key={`oos-addon-${addon.addon_id}`}
+                  className="flex items-center justify-between gap-3 rounded-[10px] border border-[#fde68a] dark:border-[#78350f] bg-[#fefce8] dark:bg-[#2d210b] px-3.5 py-2.5"
+                >
+                  <div>
+                    <p className="text-sm font-bold">{addon.name}</p>
+                    <p className="text-xs text-[#b45309] dark:text-[#fcd34d]">Add-on</p>
+                  </div>
+                  <Button size="sm" variant="secondary" onClick={() => handleRestockAddon(addon.addon_id)}>
+                    Mark In Stock
+                  </Button>
+                </div>
               ))}
             </div>
-          )}
-        </section>
-      </div>
-
-      {/* Out of Stock Alerts */}
-      {(outOfStock.items.length > 0 || outOfStock.addons.length > 0) && (
-        <section className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-5 space-y-4 shadow-xs">
-          <h2 className="text-lg font-bold">Out-of-Stock Items & Add-ons</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {outOfStock.items.map((item) => (
-              <div
-                key={`oos-item-${item.item_id}`}
-                className="flex items-center justify-between gap-3 rounded-xl border border-[#fca5a5] dark:border-[#7f1d1d] bg-[#fef2f2] dark:bg-[#2c1215] px-3.5 py-2.5"
-              >
-                <div>
-                  <p className="text-sm font-bold">{item.name}</p>
-                  <p className="text-xs text-[#991b1b] dark:text-[#fca5a5]">Menu Item</p>
-                </div>
-                <Button size="sm" variant="secondary" onClick={() => handleRestockItem(item.item_id)}>
-                  Mark In Stock
-                </Button>
-              </div>
-            ))}
-            {outOfStock.addons.map((addon) => (
-              <div
-                key={`oos-addon-${addon.addon_id}`}
-                className="flex items-center justify-between gap-3 rounded-xl border border-[#fcd34d] dark:border-[#78350f] bg-[#fefce8] dark:bg-[#2d210b] px-3.5 py-2.5"
-              >
-                <div>
-                  <p className="text-sm font-bold">{addon.name}</p>
-                  <p className="text-xs text-[#92400e] dark:text-[#fcd34d]">Add-on</p>
-                </div>
-                <Button size="sm" variant="secondary" onClick={() => handleRestockAddon(addon.addon_id)}>
-                  Mark In Stock
-                </Button>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+          </section>
+        )}
+      </section>
 
       <OrderDetailDrawer
         open={Boolean(selectedOrder)}

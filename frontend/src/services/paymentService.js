@@ -58,7 +58,7 @@ async function openRazorpayCheckout({
 
     try {
       const rzp = new Razorpay({
-        key: payment.razorpay_key_id,
+        key: payment.razorpay_key_id || import.meta.env?.VITE_RAZORPAY_KEY_ID,
         amount: payment.amount,
         currency: payment.currency || 'INR',
         name,
@@ -182,7 +182,8 @@ export const paymentService = {
         { order_id: order.order_id },
       )
       const payment = data?.payment
-      if (!payment?.razorpay_order_id || !payment?.razorpay_key_id) {
+      const publicKeyId = payment?.razorpay_key_id || import.meta.env?.VITE_RAZORPAY_KEY_ID
+      if (!payment?.razorpay_order_id || !publicKeyId) {
         return {
           status: 'failed',
           reason: 'Incomplete gateway order response from backend.',
@@ -248,7 +249,8 @@ export const paymentService = {
         { fc_order_id: fcOrder.fc_order_id },
       )
       const payment = data?.payment
-      if (!payment?.razorpay_order_id || !payment?.razorpay_key_id) {
+      const publicKeyId = payment?.razorpay_key_id || import.meta.env?.VITE_RAZORPAY_KEY_ID
+      if (!payment?.razorpay_order_id || !publicKeyId) {
         return {
           status: 'failed',
           reason: 'Incomplete gateway order response from backend.',

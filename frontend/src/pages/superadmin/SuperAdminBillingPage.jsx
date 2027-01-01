@@ -520,7 +520,7 @@ export function SuperAdminBillingPage() {
       render: (s) => (
         <div>
           <p className="font-semibold">{s.cafe_name || `Cafe #${s.cafe_id}`}</p>
-          <p className="text-xs text-[#845a3a] dark:text-[#bc9e82]">ID: {s.cafe_id}</p>
+          <p className="text-xs text-[var(--text-muted)]">ID: {s.cafe_id}</p>
         </div>
       ),
     },
@@ -530,7 +530,7 @@ export function SuperAdminBillingPage() {
       render: (s) => (
         <div>
           <p className="font-semibold">{s.plan?.name || `Plan #${s.plan_id}`}</p>
-          <p className="text-xs text-[#845a3a] dark:text-[#bc9e82] capitalize">
+          <p className="text-xs text-[var(--text-muted)] capitalize">
             {s.billing_cycle} · {s.commission_percent}% comm
           </p>
         </div>
@@ -605,7 +605,7 @@ export function SuperAdminBillingPage() {
       render: (inv) => (
         <div>
           <p className="font-mono text-xs font-bold">{inv.invoice_number}</p>
-          <p className="text-xs text-[#845a3a] dark:text-[#bc9e82]">
+          <p className="text-xs text-[var(--text-muted)]">
             {formatDateTime(inv.created_at)}
           </p>
         </div>
@@ -617,7 +617,7 @@ export function SuperAdminBillingPage() {
       render: (inv) => (
         <div>
           <p className="font-semibold">{inv.cafe_name || `Cafe #${inv.cafe_id}`}</p>
-          <p className="text-xs text-[#845a3a] dark:text-[#bc9e82]">
+          <p className="text-xs text-[var(--text-muted)]">
             {inv.plan_name || 'Custom'} {inv.billing_gstin ? `· GSTIN: ${inv.billing_gstin}` : ''}
           </p>
         </div>
@@ -629,7 +629,7 @@ export function SuperAdminBillingPage() {
       render: (inv) => (
         <div className="text-xs">
           <p>Sub: {formatCurrency(inv.subtotal, inv.currency)}</p>
-          <p className="text-[#845a3a] dark:text-[#bc9e82]">
+          <p className="text-[var(--text-muted)]">
             GST ({inv.gst_percent}%): {formatCurrency(inv.gst_amount, inv.currency)}
           </p>
         </div>
@@ -705,7 +705,7 @@ export function SuperAdminBillingPage() {
       key: 'window',
       header: 'Validity Window',
       render: (c) => (
-        <span className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">
+        <span className="text-xs text-[var(--text-muted)]">
           {c.valid_from ? formatDateTime(c.valid_from) : 'Anytime'} →{' '}
           {c.valid_to ? formatDateTime(c.valid_to) : 'No expiry'}
         </span>
@@ -751,7 +751,7 @@ export function SuperAdminBillingPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Plans, Subscriptions & GST Billing</h1>
-          <p className="text-sm text-[#6d472c] dark:text-[#d6c2b0]">
+          <p className="text-sm text-[var(--text-muted)]">
             Manage SaaS tiers, plan limits, tenant billing cycles, GST invoices, and promotional coupons.
           </p>
         </div>
@@ -798,7 +798,7 @@ export function SuperAdminBillingPage() {
       </div>
 
       {/* Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-[#e5d5c1] dark:border-[#433227] pb-2">
+      <div className="flex flex-wrap gap-2 border-b border-[var(--surface-border)] pb-2">
         {TABS.map((t) => {
           const Icon = t.icon
           const selected = activeTab === t.id
@@ -809,8 +809,8 @@ export function SuperAdminBillingPage() {
               onClick={() => setActiveTab(t.id)}
               className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors cursor-pointer ${
                 selected
-                  ? 'bg-[#9c4a11] text-white dark:bg-[#b85d19]'
-                  : 'text-[#553520] hover:bg-[#f6efe4] dark:text-[#ebdcca] dark:hover:bg-[#2d2119]'
+                  ? 'bg-[var(--bb-primary)] text-white'
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--surface-bg)]'
               }`}
             >
               <Icon className="h-4 w-4" />
@@ -834,13 +834,13 @@ export function SuperAdminBillingPage() {
                 plans.map((p) => (
                   <div
                     key={p.plan_id}
-                    className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-5 shadow-xs flex flex-col justify-between space-y-4"
+                    className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-5 shadow-[var(--shadow-card)] flex flex-col justify-between space-y-4"
                   >
                     <div className="space-y-3">
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <h2 className="text-lg font-bold">{p.name}</h2>
-                          <p className="text-xs font-mono text-[#845a3a] dark:text-[#bc9e82]">
+                          <p className="text-xs font-mono text-[var(--text-muted)]">
                             {p.slug}
                           </p>
                         </div>
@@ -849,31 +849,31 @@ export function SuperAdminBillingPage() {
                         </Badge>
                       </div>
                       {p.description && (
-                        <p className="text-sm text-[#6d472c] dark:text-[#d6c2b0]">
+                        <p className="text-sm text-[var(--text-muted)]">
                           {p.description}
                         </p>
                       )}
-                      <div className="rounded-xl bg-[#fcf9f4] dark:bg-[#1a130e] border border-[#efe5d8] dark:border-[#362820] p-3 grid grid-cols-2 gap-2 text-sm">
+                      <div className="rounded-xl bg-[var(--surface-bg)] border border-[var(--surface-border)] p-3 grid grid-cols-2 gap-2 text-sm">
                         <div>
-                          <p className="text-xs text-[#845a3a] dark:text-[#bc9e82]">Monthly</p>
+                          <p className="text-xs text-[var(--text-muted)]">Monthly</p>
                           <p className="font-bold">{formatCurrency(p.price_monthly, 'INR')}</p>
                         </div>
                         <div>
-                          <p className="text-xs text-[#845a3a] dark:text-[#bc9e82]">Yearly</p>
+                          <p className="text-xs text-[var(--text-muted)]">Yearly</p>
                           <p className="font-bold">{formatCurrency(p.price_yearly, 'INR')}</p>
                         </div>
                         <div>
-                          <p className="text-xs text-[#845a3a] dark:text-[#bc9e82]">Commission</p>
+                          <p className="text-xs text-[var(--text-muted)]">Commission</p>
                           <p className="font-semibold">{p.commission_percent}%</p>
                         </div>
                         <div>
-                          <p className="text-xs text-[#845a3a] dark:text-[#bc9e82]">Trial Days</p>
+                          <p className="text-xs text-[var(--text-muted)]">Trial Days</p>
                           <p className="font-semibold">{p.trial_days} days</p>
                         </div>
                       </div>
 
-                      <div className="text-xs space-y-1 text-[#553520] dark:text-[#ebdcca]">
-                        <p className="font-semibold uppercase tracking-wider text-[#845a3a] dark:text-[#bc9e82]">
+                      <div className="text-xs space-y-1 text-[var(--text-secondary)]">
+                        <p className="font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                           Plan Limits
                         </p>
                         <p>
@@ -894,7 +894,7 @@ export function SuperAdminBillingPage() {
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#efe5d8] dark:border-[#362820]">
+                    <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--surface-border)]">
                       <Button
                         size="sm"
                         variant="outline"
@@ -1104,8 +1104,8 @@ export function SuperAdminBillingPage() {
             />
           </div>
 
-          <div className="rounded-xl border border-[#e5d5c1] dark:border-[#433227] p-3 space-y-2">
-            <p className="text-xs font-bold uppercase tracking-wider text-[#845a3a] dark:text-[#bc9e82]">
+          <div className="rounded-xl border border-[var(--surface-border)] p-3 space-y-2">
+            <p className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
               Feature Flags
             </p>
             <div className="grid grid-cols-2 gap-2 text-sm">
@@ -1468,16 +1468,16 @@ export function SuperAdminBillingPage() {
       >
         {viewInvoice && (
           <div className="space-y-4 text-sm">
-            <div className="rounded-xl bg-[#fcf9f4] dark:bg-[#1a130e] border border-[#efe5d8] dark:border-[#362820] p-4 grid grid-cols-2 gap-3">
+            <div className="rounded-xl bg-[var(--surface-bg)] border border-[var(--surface-border)] p-4 grid grid-cols-2 gap-3">
               <div>
-                <p className="text-xs text-[#845a3a] dark:text-[#bc9e82]">Billed To</p>
+                <p className="text-xs text-[var(--text-muted)]">Billed To</p>
                 <p className="font-bold">
                   {viewInvoice.cafe_name || `Cafe #${viewInvoice.cafe_id}`}
                 </p>
                 <p className="text-xs">GSTIN: {viewInvoice.billing_gstin || 'Unregistered'}</p>
               </div>
               <div className="text-right">
-                <p className="text-xs text-[#845a3a] dark:text-[#bc9e82]">Invoice Status</p>
+                <p className="text-xs text-[var(--text-muted)]">Invoice Status</p>
                 <Badge tone={INVOICE_STATUS_TONES[viewInvoice.status] || 'neutral'}>
                   {viewInvoice.status.toUpperCase()}
                 </Badge>
@@ -1485,7 +1485,7 @@ export function SuperAdminBillingPage() {
               </div>
             </div>
 
-            <div className="space-y-2 border-t border-b border-[#e5d5c1] dark:border-[#433227] py-3">
+            <div className="space-y-2 border-t border-b border-[var(--surface-border)] py-3">
               <div className="flex justify-between">
                 <span>Subscription / Plan Subtotal ({viewInvoice.plan_name || 'Service'})</span>
                 <span>{formatCurrency(viewInvoice.subtotal, viewInvoice.currency)}</span>
@@ -1504,14 +1504,14 @@ export function SuperAdminBillingPage() {
                 <span>SGST ({Number(viewInvoice.gst_percent) / 2}%)</span>
                 <span>{formatCurrency(viewInvoice.sgst_amount, viewInvoice.currency)}</span>
               </div>
-              <div className="flex justify-between font-bold text-base pt-2 border-t border-[#efe5d8] dark:border-[#362820]">
+              <div className="flex justify-between font-bold text-base pt-2 border-t border-[var(--surface-border)]">
                 <span>Total Invoice Amount</span>
                 <span>{formatCurrency(viewInvoice.total_amount, viewInvoice.currency)}</span>
               </div>
             </div>
 
             {viewInvoice.notes && (
-              <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">Notes: {viewInvoice.notes}</p>
+              <p className="text-xs text-[var(--text-muted)]">Notes: {viewInvoice.notes}</p>
             )}
           </div>
         )}

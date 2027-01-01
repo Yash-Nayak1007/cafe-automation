@@ -12,7 +12,7 @@ import {
 import { StaffSidebarShell } from './StaffSidebarShell'
 
 const MANAGER_NAV_ITEMS = [
-  { to: '/manager', label: 'Shift Summary', icon: LayoutDashboard, end: true },
+  { to: '/manager', label: 'POS Dashboard', icon: LayoutDashboard, end: true },
   { to: '/manager/orders', label: 'Orders', icon: ShoppingBag },
   { to: '/kitchen', label: 'Kitchen Board', icon: ChefHat },
   { to: '/manager/menu', label: 'Menu & Add-ons', icon: UtensilsCrossed },

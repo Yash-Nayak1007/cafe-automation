@@ -1,42 +1,60 @@
+import { MoreVertical } from 'lucide-react'
+
+const ICON_TONE_CLASSES = {
+  accent: 'bg-[var(--bb-primary-soft)] text-[var(--bb-primary)]',
+  success: 'bg-[#dcfce7] text-[#16a34a] dark:bg-[#123321] dark:text-[#86efac]',
+  warning: 'bg-[#fef3c7] text-[#d97706] dark:bg-[#33240c] dark:text-[#fcd34d]',
+  info: 'bg-[#e0f2fe] text-[#0284c7] dark:bg-[#12293d] dark:text-[#7dd3fc]',
+  default: 'bg-[var(--bb-primary-soft)] text-[var(--bb-primary)]',
+}
+
 export function StatCard({
   label,
   value,
   subtext,
+  subValue,
   icon: Icon,
-  tone = 'default',
+  tone = 'accent',
+  trendTone = 'neutral',
   className = '',
 }) {
-  const iconBg =
-    tone === 'accent'
-      ? 'bg-[#ffedd5] text-[#9c4a11] dark:bg-[#3d210d] dark:text-[#fdba74]'
-      : tone === 'success'
-        ? 'bg-[#dcfce7] text-[#15803d] dark:bg-[#143522] dark:text-[#86efac]'
-        : tone === 'warning'
-          ? 'bg-[#fef3c7] text-[#b45309] dark:bg-[#3a280c] dark:text-[#fcd34d]'
-          : 'bg-[#f6efe4] text-[#6d472c] dark:bg-[#2d2119] dark:text-[#dbc2a3]'
+  const resolvedSub = subtext ?? subValue
+  const iconBg = ICON_TONE_CLASSES[tone] || ICON_TONE_CLASSES.accent
+  const subColor =
+    trendTone === 'positive'
+      ? 'text-[#059669] dark:text-[#6ee7b7]'
+      : 'text-[var(--text-secondary)]'
 
   return (
     <div
-      className={`rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-4 sm:p-5 shadow-xs ${className}`}
+      className={`rounded-[var(--radius-card)] border border-[var(--surface-border)] bg-[var(--surface-card)] p-4 sm:p-5 shadow-[var(--shadow-card)] ${className}`}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#845a3a] dark:text-[#bc9e82]">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 min-w-0">
+          {Icon && (
+            <div
+              className={`flex h-9 w-9 items-center justify-center rounded-full shrink-0 ${iconBg}`}
+            >
+              <Icon className="h-4 w-4" aria-hidden="true" />
+            </div>
+          )}
+          <p className="text-xs sm:text-sm font-medium text-[var(--text-secondary)] truncate">
             {label}
           </p>
-          <p className="mt-1.5 text-2xl font-bold text-[#27160c] dark:text-[#f6efe4] truncate">
-            {value}
-          </p>
-          {subtext && (
-            <p className="mt-1 text-xs text-[#6d472c] dark:text-[#d6c2b0]">{subtext}</p>
-          )}
         </div>
-        {Icon && (
-          <div className={`rounded-xl p-2.5 shrink-0 ${iconBg}`}>
-            <Icon className="h-5 w-5" aria-hidden="true" />
-          </div>
-        )}
+        <MoreVertical
+          className="h-4 w-4 text-[var(--text-muted)] shrink-0 opacity-60"
+          aria-hidden="true"
+        />
       </div>
+
+      <p className="mt-3 text-2xl font-bold tracking-tight text-[var(--text-primary)] tabular-nums truncate">
+        {value}
+      </p>
+
+      {resolvedSub && (
+        <p className={`mt-1.5 text-xs font-medium truncate ${subColor}`}>{resolvedSub}</p>
+      )}
     </div>
   )
 }

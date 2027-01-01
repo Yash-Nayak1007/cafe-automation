@@ -13,12 +13,12 @@ function OrderColumnCard({ order, currency, busyId, onAdvance, onCancel, onSendT
   const isCounter = order.payment_mode === 'counter' || (!isPaid && order.payment_method === 'counter')
 
   return (
-    <article className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-4 space-y-3 shadow-xs">
+    <article className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-4 space-y-3 shadow-[var(--shadow-card)]">
       <div className="flex items-start justify-between gap-2">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             {order.token_label ? (
-              <span className="inline-flex items-center rounded-xl bg-[#27160c] dark:bg-[#9c4a11] text-white px-2.5 py-1 text-base font-black tracking-wide">
+              <span className="inline-flex items-center rounded-[10px] bg-[var(--bb-primary)] text-white px-2.5 py-1 text-base font-black tracking-wide">
                 {order.token_label}
               </span>
             ) : (
@@ -32,7 +32,7 @@ function OrderColumnCard({ order, currency, busyId, onAdvance, onCancel, onSendT
               </Badge>
             )}
           </div>
-          <p className="text-xs text-[#6d472c] dark:text-[#d6c2b0]">
+          <p className="text-xs text-[var(--text-muted)]">
             Order #{order.order_id} • {order.customer_name || 'Guest'} • {formatTime(order.created_at)}
           </p>
         </div>
@@ -42,24 +42,24 @@ function OrderColumnCard({ order, currency, busyId, onAdvance, onCancel, onSendT
         </span>
       </div>
 
-      <ul className="space-y-1.5 border-t border-[#efe5d8] dark:border-[#362820] pt-2.5 text-sm">
+      <ul className="space-y-1.5 border-t border-[var(--surface-border)] pt-2.5 text-sm">
         {(order.items || []).map((item) => (
           <li key={item.order_item_id} className="flex items-start justify-between gap-2">
             <div>
               <span className="font-bold">{item.quantity}×</span>{' '}
               <span className="font-semibold">{item.item_name_snapshot}</span>
               {item.variant_snapshot && (
-                <span className="text-xs text-[#845a3a] dark:text-[#bc9e82]">
+                <span className="text-xs text-[var(--text-muted)]">
                   {' '}({item.variant_snapshot})
                 </span>
               )}
               {item.notes && (
-                <p className="text-xs italic text-[#9c4a11] dark:text-[#fdba74]">
+                <p className="text-xs italic text-[var(--bb-primary)]">
                   Note: {item.notes}
                 </p>
               )}
               {item.addons?.length > 0 && (
-                <p className="text-xs text-[#845a3a] dark:text-[#bc9e82]">
+                <p className="text-xs text-[var(--text-muted)]">
                   + {item.addons.map((a) => a.name_snapshot).join(', ')}
                 </p>
               )}
@@ -203,8 +203,8 @@ export function StallOrdersTab({ stall, onOpenHandover }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] px-4 py-3">
-        <div className="flex flex-wrap items-center gap-3 text-xs text-[#6d472c] dark:text-[#d6c2b0]">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] px-4 py-3">
+        <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--text-muted)]">
           <span className="inline-flex items-center gap-1 font-semibold">
             {stall?.prioritise_paid_orders !== false ? (
               <>
@@ -244,7 +244,7 @@ export function StallOrdersTab({ stall, onOpenHandover }) {
       {loading && columns.every((c) => c.items.length === 0) ? (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           {Array.from({ length: 3 }).map((_, idx) => (
-            <Skeleton key={idx} className="h-80 w-full rounded-2xl" />
+            <Skeleton key={idx} className="h-80 w-full rounded-[12px]" />
           ))}
         </div>
       ) : error && columns.every((c) => c.items.length === 0) ? (
@@ -260,14 +260,14 @@ export function StallOrdersTab({ stall, onOpenHandover }) {
           {columns.map((col) => (
             <section
               key={col.key}
-              className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-[#fcf9f4] dark:bg-[#19120d] p-3.5 space-y-3"
+              className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-bg)] p-3.5 space-y-3"
             >
               <div className="flex items-center justify-between px-1">
                 <h2 className={`font-black text-base ${col.accent}`}>{col.title}</h2>
                 <Badge tone="neutral">{col.items.length}</Badge>
               </div>
               {col.items.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-[#dbc2a3] dark:border-[#3d2d23] p-6 text-center text-xs text-[#845a3a] dark:text-[#bc9e82]">
+                <div className="rounded-[10px] border border-dashed border-[var(--surface-border)] p-6 text-center text-xs text-[var(--text-muted)]">
                   <Sparkles className="h-4 w-4 mx-auto mb-1 opacity-70" />
                   None in {col.title}
                 </div>

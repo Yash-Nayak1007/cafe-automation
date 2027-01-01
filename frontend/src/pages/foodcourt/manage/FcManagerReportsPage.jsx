@@ -107,7 +107,7 @@ export function FcManagerReportsPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Food Court Reports</h1>
-          <p className="text-sm text-[#6d472c] dark:text-[#d6c2b0]">
+          <p className="text-sm text-[var(--text-muted)]">
             Stall-wise sales, peak hour throughput, customer footfall, and CSV export.
           </p>
         </div>
@@ -132,7 +132,7 @@ export function FcManagerReportsPage() {
         </div>
       </div>
 
-      <section className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-4 flex flex-wrap items-end gap-3 shadow-xs">
+      <section className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-4 flex flex-wrap items-end gap-3 shadow-[var(--shadow-card)]">
         <Input
           label="From Date"
           type="date"
@@ -176,9 +176,9 @@ export function FcManagerReportsPage() {
             <StatCard label="Footfall (Unique Guests)" value={summary.unique_customers ?? 0} tone="warning" />
           </div>
 
-          <section className="rounded-2xl border border-[#e5d5c1] dark:border-[#433227] bg-white dark:bg-[#221913] p-5 space-y-4 shadow-xs">
+          <section className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-5 space-y-4 shadow-[var(--shadow-card)]">
             <div className="flex items-center gap-2">
-              <TrendingUp className="h-5 w-5 text-[#9c4a11]" />
+              <TrendingUp className="h-5 w-5 text-[var(--bb-primary)]" />
               <h2 className="text-lg font-bold">Peak Hours Distribution</h2>
             </div>
             {peakHours.every((h) => h.orders === 0) ? (
@@ -187,11 +187,11 @@ export function FcManagerReportsPage() {
               <div className="h-64 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={peakHours} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e5d5c1" opacity={0.5} />
-                    <XAxis dataKey="label" tick={{ fontSize: 10, fill: '#845a3a' }} />
-                    <YAxis tick={{ fontSize: 12, fill: '#845a3a' }} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e4e9ec" opacity={0.7} />
+                    <XAxis dataKey="label" tick={{ fontSize: 10, fill: '#64748b' }} />
+                    <YAxis tick={{ fontSize: 12, fill: '#64748b' }} />
                     <Tooltip />
-                    <Bar dataKey="orders" name="Orders" fill="#b85d19" radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="orders" name="Orders" fill="#2a9d9f" radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>

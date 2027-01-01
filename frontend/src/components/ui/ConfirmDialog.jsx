@@ -31,10 +31,10 @@ export function ConfirmDialog({
       }
     >
       <div className="flex items-start gap-3">
-        <div className="rounded-xl bg-[#fee2e2] text-[#991b1b] dark:bg-[#3c1518] dark:text-[#fca5a5] p-2.5 shrink-0">
+        <div className="rounded-[10px] bg-[#fee2e2] text-[#dc2626] dark:bg-[#3b1518] dark:text-[#fca5a5] p-2.5 shrink-0">
           <AlertTriangle className="h-5 w-5" aria-hidden="true" />
         </div>
-        <p className="text-sm text-[#3d2415] dark:text-[#ebdcca] leading-relaxed">{message}</p>
+        <p className="text-sm text-[var(--text-secondary)] leading-relaxed">{message}</p>
       </div>
     </Modal>
   )
