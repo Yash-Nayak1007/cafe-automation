@@ -29,7 +29,7 @@ class Order(db.Model):
             name="ck_orders_status",
         ),
         CheckConstraint(
-            "payment_status IN ('pending', 'paid', 'failed')",
+            "payment_status IN ('pending', 'paid', 'failed', 'refunded')",
             name="ck_orders_payment_status",
         ),
         CheckConstraint(
@@ -77,6 +77,23 @@ class Order(db.Model):
     payment_method = db.Column(String(50), nullable=True)
     razorpay_order_id = db.Column(String(100), nullable=True)
     razorpay_payment_id = db.Column(String(100), nullable=True)
+    refunded_at = db.Column(DateTime(timezone=True), nullable=True)
+    commission_invoice_id = db.Column(
+        db.Integer,
+        ForeignKey("invoices.invoice_id", name="fk_orders_commission_invoice_id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    commission_adjusted_invoice_id = db.Column(
+        db.Integer,
+        ForeignKey(
+            "invoices.invoice_id",
+            name="fk_orders_commission_adjusted_invoice_id",
+            ondelete="SET NULL",
+        ),
+        nullable=True,
+        index=True,
+    )
     ready_at = db.Column(DateTime(timezone=True), nullable=True)
     handed_over_at = db.Column(DateTime(timezone=True), nullable=True)
     handed_over_by = db.Column(
@@ -135,6 +152,7 @@ class Order(db.Model):
             ),
             "razorpay_order_id": self.razorpay_order_id,
             "razorpay_payment_id": self.razorpay_payment_id,
+            "refunded_at": self.refunded_at.isoformat() if self.refunded_at else None,
             "ready_at": self.ready_at.isoformat() if self.ready_at else None,
             "handed_over_at": self.handed_over_at.isoformat() if self.handed_over_at else None,
             "handed_over_by": self.handed_over_by,

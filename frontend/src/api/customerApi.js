@@ -61,6 +61,14 @@ export const customerApi = {
     return data
   },
 
+  /** POST /customer/cafes/:cafeId/orders/:orderId/switch-to-counter */
+  async switchOrderToCounter(cafeId, orderId) {
+    const { data } = await apiClient.post(
+      `/customer/cafes/${cafeId}/orders/${orderId}/switch-to-counter`,
+    )
+    return data
+  },
+
   /** GET /customer/push/vapid-public-key */
   async getVapidPublicKey() {
     const { data } = await apiClient.get('/customer/push/vapid-public-key')

@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 
 from flask import Blueprint, Response, current_app, g
+from sqlalchemy import or_
 from sqlalchemy.orm import joinedload
 
 from app.models.cafe import Cafe
@@ -10,8 +11,12 @@ from app.routes.admin import register_shared_routes
 from app.routes.auth import stall_login_handler
 from app.routes.owner import (
     create_discount_handler,
+    disable_owner_payment_gateway_handler,
     get_discount_handler,
+    get_owner_payment_gateway_handler,
     list_discounts_handler,
+    save_owner_payment_gateway_handler,
+    test_owner_payment_gateway_handler,
     update_discount_handler,
 )
 from app.schemas.order_schema import StallPickupVerifySchema
@@ -77,6 +82,7 @@ def get_stall_orders_queue():
         .filter(
             Order.cafe_id == cafe.cafe_id,
             Order.status.in_(("pending", "preparing", "ready")),
+            or_(Order.payment_mode != "online", Order.payment_status == "paid"),
         )
         .all()
     )
@@ -179,6 +185,22 @@ stall_bp.add_url_rule("/discounts", view_func=list_discounts_handler, methods=["
 stall_bp.add_url_rule("/discounts", view_func=create_discount_handler, methods=["POST"])
 stall_bp.add_url_rule("/discounts/<int:discount_id>", view_func=get_discount_handler, methods=["GET"])
 stall_bp.add_url_rule("/discounts/<int:discount_id>", view_func=update_discount_handler, methods=["PATCH"])
+
+# Per-stall payment gateway config (owner-only)
+stall_bp.add_url_rule(
+    "/payment-gateway", view_func=get_owner_payment_gateway_handler, methods=["GET"]
+)
+stall_bp.add_url_rule(
+    "/payment-gateway", view_func=save_owner_payment_gateway_handler, methods=["PUT"]
+)
+stall_bp.add_url_rule(
+    "/payment-gateway/test", view_func=test_owner_payment_gateway_handler, methods=["POST"]
+)
+stall_bp.add_url_rule(
+    "/payment-gateway/disable",
+    view_func=disable_owner_payment_gateway_handler,
+    methods=["POST"],
+)
 
 # Reuse all existing auth, cafe, staff (max 3 enforced), menu, variants, add-ons, and order handlers
 register_shared_routes(

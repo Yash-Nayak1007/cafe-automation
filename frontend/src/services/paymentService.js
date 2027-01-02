@@ -58,7 +58,7 @@ async function openRazorpayCheckout({
 
     try {
       const rzp = new Razorpay({
-        key: payment.razorpay_key_id || import.meta.env?.VITE_RAZORPAY_KEY_ID,
+        key: payment.razorpay_key_id,
         amount: payment.amount,
         currency: payment.currency || 'INR',
         name,
@@ -149,12 +149,27 @@ function classifyGatewayError(err) {
 }
 
 export const paymentService = {
-  async getGatewayStatus() {
+  /**
+   * Fetch Razorpay readiness strictly for a specific cafe (never falls back to platform keys).
+   */
+  async getGatewayStatus(cafeId) {
+    if (!cafeId) {
+      return {
+        provider: 'razorpay',
+        configured: false,
+        mock_mode: false,
+        live_checkout_ready: false,
+        environment: 'unconfigured',
+      }
+    }
     try {
-      const { data } = await apiClient.get('/customer/payments/razorpay/status')
+      const { data } = await apiClient.get(
+        `/customer/cafes/${cafeId}/payments/razorpay/status`,
+      )
       return (
         data?.gateway || {
           provider: 'razorpay',
+          cafe_id: Number(cafeId),
           configured: false,
           mock_mode: false,
           live_checkout_ready: false,
@@ -164,6 +179,7 @@ export const paymentService = {
     } catch {
       return {
         provider: 'razorpay',
+        cafe_id: Number(cafeId),
         configured: false,
         mock_mode: false,
         live_checkout_ready: false,
@@ -173,7 +189,7 @@ export const paymentService = {
   },
 
   /**
-   * Create a Razorpay gateway order, launch Razorpay Checkout, and verify signature.
+   * Create a Razorpay gateway order for a cafe/stall order using that cafe's own Razorpay account.
    */
   async initiateRazorpayPayment({ cafeId, order, cafe }) {
     try {
@@ -182,8 +198,7 @@ export const paymentService = {
         { order_id: order.order_id },
       )
       const payment = data?.payment
-      const publicKeyId = payment?.razorpay_key_id || import.meta.env?.VITE_RAZORPAY_KEY_ID
-      if (!payment?.razorpay_order_id || !publicKeyId) {
+      if (!payment?.razorpay_order_id || !payment?.razorpay_key_id) {
         return {
           status: 'failed',
           reason: 'Incomplete gateway order response from backend.',
@@ -240,20 +255,18 @@ export const paymentService = {
   },
 
   /**
-   * Single Razorpay checkout for a combined multi-stall Food Court order.
+   * Pay a cafe owner's platform subscription invoice using platform Razorpay keys.
    */
-  async initiateFoodCourtRazorpayPayment({ foodCourtId, fcOrder, foodCourt }) {
+  async initiateSubscriptionInvoicePayment({ invoice, cafe, owner }) {
     try {
       const { data } = await apiClient.post(
-        `/foodcourt/${foodCourtId}/payments/razorpay/order`,
-        { fc_order_id: fcOrder.fc_order_id },
+        `/owner/billing/invoices/${invoice.invoice_id}/razorpay/order`,
       )
       const payment = data?.payment
-      const publicKeyId = payment?.razorpay_key_id || import.meta.env?.VITE_RAZORPAY_KEY_ID
-      if (!payment?.razorpay_order_id || !publicKeyId) {
+      if (!payment?.razorpay_order_id || !payment?.razorpay_key_id) {
         return {
           status: 'failed',
-          reason: 'Incomplete gateway order response from backend.',
+          reason: 'Incomplete platform payment order response from backend.',
         }
       }
 
@@ -268,17 +281,17 @@ export const paymentService = {
 
       return await openRazorpayCheckout({
         payment,
-        name: foodCourt?.name || 'Food Court Order',
-        description: `Order #FC-${fcOrder.fc_order_id}${fcOrder.table_no ? ` • Table ${fcOrder.table_no}` : ''}`,
+        name: 'BiteByte Platform Billing',
+        description: `Invoice ${invoice.invoice_number}${cafe?.name ? ` • ${cafe.name}` : ''}`,
         prefill: {
-          name: fcOrder.customer_name || undefined,
-          contact: fcOrder.customer_phone || undefined,
+          name: owner?.name || cafe?.owner_name || undefined,
+          email: owner?.email || cafe?.email || undefined,
+          contact: cafe?.phone || undefined,
         },
         onVerify: async (response) => {
           const verifyRes = await apiClient.post(
-            `/foodcourt/${foodCourtId}/payments/razorpay/verify`,
+            `/owner/billing/invoices/${invoice.invoice_id}/razorpay/verify`,
             {
-              fc_order_id: fcOrder.fc_order_id,
               razorpay_order_id: response.razorpay_order_id,
               razorpay_payment_id: response.razorpay_payment_id,
               razorpay_signature: response.razorpay_signature,
@@ -288,9 +301,8 @@ export const paymentService = {
         },
         onFailureRecord: async (reason) => {
           const failRes = await apiClient.post(
-            `/foodcourt/${foodCourtId}/payments/razorpay/failed`,
+            `/owner/billing/invoices/${invoice.invoice_id}/razorpay/failed`,
             {
-              fc_order_id: fcOrder.fc_order_id,
               razorpay_order_id: payment.razorpay_order_id,
               reason,
             },
@@ -298,7 +310,8 @@ export const paymentService = {
           return failRes.data
         },
         extractPaidPayload: (dataPayload) => ({
-          foodCourtOrder: dataPayload?.food_court_order,
+          invoice: dataPayload?.invoice,
+          subscription: dataPayload?.subscription,
         }),
       })
     } catch (err) {

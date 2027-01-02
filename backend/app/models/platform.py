@@ -44,7 +44,11 @@ class Plan(db.Model):
         DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now()
     )
 
-    subscriptions = db.relationship("Subscription", back_populates="plan")
+    subscriptions = db.relationship(
+        "Subscription",
+        foreign_keys="Subscription.plan_id",
+        back_populates="plan",
+    )
 
     def to_dict(self) -> dict:
         return {
@@ -101,6 +105,12 @@ class Subscription(db.Model):
         Numeric(5, 2), nullable=False, default=Decimal("0.00"), server_default="0.00"
     )
     failed_payment_count = db.Column(Integer, nullable=False, default=0, server_default="0")
+    pending_plan_id = db.Column(
+        db.Integer,
+        ForeignKey("plans.plan_id", name="fk_subscriptions_pending_plan_id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    pending_billing_cycle = db.Column(String(20), nullable=True)
     cancelled_at = db.Column(DateTime(timezone=True), nullable=True)
     created_at = db.Column(
         DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now()
@@ -114,7 +124,8 @@ class Subscription(db.Model):
     )
 
     cafe = db.relationship("Cafe", back_populates="subscriptions")
-    plan = db.relationship("Plan", back_populates="subscriptions")
+    plan = db.relationship("Plan", foreign_keys=[plan_id], back_populates="subscriptions")
+    pending_plan = db.relationship("Plan", foreign_keys=[pending_plan_id])
     invoices = db.relationship("Invoice", back_populates="subscription")
 
     def to_dict(self, include_plan: bool = True) -> dict:
@@ -141,6 +152,9 @@ class Subscription(db.Model):
             if self.discount_percent is not None
             else 0.0,
             "failed_payment_count": self.failed_payment_count,
+            "pending_plan_id": self.pending_plan_id,
+            "pending_billing_cycle": self.pending_billing_cycle,
+            "pending_plan": self.pending_plan.to_dict() if (include_plan and self.pending_plan) else None,
             "cancelled_at": self.cancelled_at.isoformat() if self.cancelled_at else None,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
@@ -207,6 +221,31 @@ class Invoice(db.Model):
     plan_id = db.Column(
         db.Integer, ForeignKey("plans.plan_id", ondelete="SET NULL"), nullable=True
     )
+    invoice_type = db.Column(
+        String(30), nullable=False, default="manual", server_default="manual"
+    )
+    billing_cycle = db.Column(String(20), nullable=True)
+    plan_amount = db.Column(
+        Numeric(10, 2), nullable=False, default=Decimal("0.00"), server_default="0.00"
+    )
+    proration_credit = db.Column(
+        Numeric(10, 2), nullable=False, default=Decimal("0.00"), server_default="0.00"
+    )
+    commission_percent = db.Column(
+        Numeric(5, 2), nullable=False, default=Decimal("0.00"), server_default="0.00"
+    )
+    commission_order_gmv = db.Column(
+        Numeric(10, 2), nullable=False, default=Decimal("0.00"), server_default="0.00"
+    )
+    commission_orders_count = db.Column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    commission_amount = db.Column(
+        Numeric(10, 2), nullable=False, default=Decimal("0.00"), server_default="0.00"
+    )
+    commission_adjustment_amount = db.Column(
+        Numeric(10, 2), nullable=False, default=Decimal("0.00"), server_default="0.00"
+    )
     subtotal = db.Column(Numeric(10, 2), nullable=False)
     discount_amount = db.Column(
         Numeric(10, 2), nullable=False, default=Decimal("0.00"), server_default="0.00"
@@ -228,6 +267,9 @@ class Invoice(db.Model):
     status = db.Column(String(20), nullable=False, default="pending", server_default="pending")
     coupon_code = db.Column(String(50), nullable=True)
     billing_gstin = db.Column(String(30), nullable=True)
+    razorpay_order_id = db.Column(String(100), nullable=True, index=True)
+    razorpay_payment_id = db.Column(String(100), nullable=True)
+    period_applied_at = db.Column(DateTime(timezone=True), nullable=True)
     paid_at = db.Column(DateTime(timezone=True), nullable=True)
     due_date = db.Column(DateTime(timezone=True), nullable=True)
     notes = db.Column(Text, nullable=True)
@@ -240,6 +282,56 @@ class Invoice(db.Model):
     plan = db.relationship("Plan")
 
     def to_dict(self) -> dict:
+        plan_amt = float(self.plan_amount) if self.plan_amount is not None else 0.0
+        proration_amt = float(self.proration_credit) if self.proration_credit is not None else 0.0
+        comm_amt = float(self.commission_amount) if self.commission_amount is not None else 0.0
+        comm_adj = (
+            float(self.commission_adjustment_amount)
+            if self.commission_adjustment_amount is not None
+            else 0.0
+        )
+        comm_pct = float(self.commission_percent) if self.commission_percent is not None else 0.0
+        comm_gmv = (
+            float(self.commission_order_gmv) if self.commission_order_gmv is not None else 0.0
+        )
+        comm_count = int(self.commission_orders_count or 0)
+
+        line_items = []
+        if plan_amt > 0 or (comm_amt == 0 and proration_amt == 0):
+            base_display = plan_amt if plan_amt > 0 else (float(self.subtotal) if self.subtotal is not None else 0.0)
+            cycle_label = f" ({self.billing_cycle})" if self.billing_cycle else ""
+            line_items.append(
+                {
+                    "type": "plan",
+                    "label": f"{self.plan.name if self.plan else 'Subscription'}{cycle_label}",
+                    "amount": base_display,
+                }
+            )
+        if proration_amt > 0:
+            line_items.append(
+                {
+                    "type": "proration_credit",
+                    "label": "Unused plan balance credit (proration)",
+                    "amount": -proration_amt,
+                }
+            )
+        if comm_amt > 0 or comm_count > 0:
+            line_items.append(
+                {
+                    "type": "commission",
+                    "label": f"Online order commission ({comm_pct}% on {comm_count} paid order(s), GMV {comm_gmv:.2f})",
+                    "amount": comm_amt,
+                }
+            )
+        if comm_adj > 0:
+            line_items.append(
+                {
+                    "type": "commission_adjustment",
+                    "label": "Commission credit for cancelled/refunded orders",
+                    "amount": -comm_adj,
+                }
+            )
+
         return {
             "invoice_id": self.invoice_id,
             "invoice_number": self.invoice_number,
@@ -248,6 +340,16 @@ class Invoice(db.Model):
             "subscription_id": self.subscription_id,
             "plan_id": self.plan_id,
             "plan_name": self.plan.name if self.plan else None,
+            "invoice_type": self.invoice_type or "manual",
+            "billing_cycle": self.billing_cycle,
+            "plan_amount": plan_amt,
+            "proration_credit": proration_amt,
+            "commission_percent": comm_pct,
+            "commission_order_gmv": comm_gmv,
+            "commission_orders_count": comm_count,
+            "commission_amount": comm_amt,
+            "commission_adjustment_amount": comm_adj,
+            "line_items": line_items,
             "subtotal": float(self.subtotal) if self.subtotal is not None else 0.0,
             "discount_amount": float(self.discount_amount) if self.discount_amount is not None else 0.0,
             "gst_percent": float(self.gst_percent) if self.gst_percent is not None else 18.0,
@@ -259,6 +361,9 @@ class Invoice(db.Model):
             "status": self.status,
             "coupon_code": self.coupon_code,
             "billing_gstin": self.billing_gstin,
+            "razorpay_order_id": self.razorpay_order_id,
+            "razorpay_payment_id": self.razorpay_payment_id,
+            "period_applied_at": self.period_applied_at.isoformat() if self.period_applied_at else None,
             "paid_at": self.paid_at.isoformat() if self.paid_at else None,
             "due_date": self.due_date.isoformat() if self.due_date else None,
             "notes": self.notes,

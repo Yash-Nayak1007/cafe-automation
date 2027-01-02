@@ -66,7 +66,9 @@ from app.services.subscription_service import (
     create_gst_invoice,
     extend_subscription,
     get_latest_cafe_subscription,
+    mark_invoice_paid,
     mark_subscription_past_due,
+    release_invoice_commission_orders,
 )
 from app.services.super_admin_service import (
     build_platform_analytics,
@@ -1151,6 +1153,7 @@ def change_cafe_subscription_plan(sub_id: int):
         coupon_code=payload.get("coupon_code"),
         commission_percent=payload.get("commission_percent"),
         generate_invoice_flag=payload.get("generate_invoice", True),
+        effective=payload.get("effective", "auto"),
     )
     record_audit_log(
         actor=g.current_user,
@@ -1365,14 +1368,15 @@ def update_invoice_status(invoice_id: int):
     if invoice is None:
         raise NotFoundError("Invoice not found")
     payload = invoice_update_schema.load(get_json_body())
-    invoice.status = payload["status"]
-    if "notes" in payload:
-        invoice.notes = payload["notes"]
-    if invoice.status == "paid":
-        invoice.paid_at = _utcnow()
-        if invoice.subscription and invoice.subscription.status in ("past_due", "trial", "expired"):
-            invoice.subscription.status = "active"
-            invoice.subscription.grace_until = None
+    target_status = payload["status"]
+    if target_status == "paid":
+        mark_invoice_paid(invoice, notes=payload.get("notes"), commit=False)
+    else:
+        invoice.status = target_status
+        if "notes" in payload:
+            invoice.notes = payload["notes"]
+        if target_status == "void":
+            release_invoice_commission_orders(invoice.invoice_id)
     record_audit_log(
         actor=g.current_user,
         action="update_invoice",

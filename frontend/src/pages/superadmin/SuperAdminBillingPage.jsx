@@ -326,7 +326,7 @@ export function SuperAdminBillingPage() {
         generate_invoice: assignForm.generate_invoice,
         billing_gstin: assignForm.billing_gstin.trim() || null,
       })
-      toast.success('Subscription assigned')
+      toast.success('Subscription assigned (invoice pending payment)')
       setAssignOpen(false)
       loadAll()
     } catch (err) {
@@ -362,7 +362,7 @@ export function SuperAdminBillingPage() {
             : null,
         generate_invoice: changePlanForm.generate_invoice,
       })
-      toast.success('Subscription plan updated')
+      toast.success('Plan change invoice created (pending payment)')
       setChangePlanSub(null)
       loadAll()
     } catch (err) {
@@ -1486,10 +1486,23 @@ export function SuperAdminBillingPage() {
             </div>
 
             <div className="space-y-2 border-t border-b border-[var(--surface-border)] py-3">
-              <div className="flex justify-between">
-                <span>Subscription / Plan Subtotal ({viewInvoice.plan_name || 'Service'})</span>
-                <span>{formatCurrency(viewInvoice.subtotal, viewInvoice.currency)}</span>
-              </div>
+              {viewInvoice.line_items?.length > 0 ? (
+                viewInvoice.line_items.map((line, idx) => (
+                  <div key={idx} className="flex justify-between gap-2">
+                    <span>{line.label}</span>
+                    <span>
+                      {line.amount < 0
+                        ? `-${formatCurrency(Math.abs(line.amount), viewInvoice.currency)}`
+                        : formatCurrency(line.amount, viewInvoice.currency)}
+                    </span>
+                  </div>
+                ))
+              ) : (
+                <div className="flex justify-between">
+                  <span>Subscription / Plan Subtotal ({viewInvoice.plan_name || 'Service'})</span>
+                  <span>{formatCurrency(viewInvoice.subtotal, viewInvoice.currency)}</span>
+                </div>
+              )}
               {Number(viewInvoice.discount_amount) > 0 && (
                 <div className="flex justify-between text-[#15803d] dark:text-[#86efac]">
                   <span>Coupon Discount ({viewInvoice.coupon_code})</span>
@@ -1510,6 +1523,11 @@ export function SuperAdminBillingPage() {
               </div>
             </div>
 
+            {viewInvoice.razorpay_payment_id && (
+              <p className="text-xs font-mono text-[var(--text-muted)]">
+                Razorpay Payment ID: {viewInvoice.razorpay_payment_id}
+              </p>
+            )}
             {viewInvoice.notes && (
               <p className="text-xs text-[var(--text-muted)]">Notes: {viewInvoice.notes}</p>
             )}

@@ -49,18 +49,20 @@ export function OrderTrackingPage() {
   const [cancelling, setCancelling] = useState(false)
   const [gatewayStatus, setGatewayStatus] = useState(null)
   const [payingOnline, setPayingOnline] = useState(false)
+  const [switchingToCounter, setSwitchingToCounter] = useState(false)
   const [readyAlert, setReadyAlert] = useState(null)
   const prevStatusRef = useRef(null)
 
   useEffect(() => {
+    if (!cafeId) return undefined
     let active = true
-    paymentService.getGatewayStatus().then((status) => {
+    paymentService.getGatewayStatus(cafeId).then((status) => {
       if (active) setGatewayStatus(status)
     })
     return () => {
       active = false
     }
-  }, [])
+  }, [cafeId])
 
   const isTerminal =
     order?.status === 'served' || order?.status === 'cancelled'
@@ -140,6 +142,20 @@ export function OrderTrackingPage() {
       toast('Payment cancelled')
     } else if (result.reason) {
       toast.error(result.reason)
+    }
+  }
+
+  const handleSwitchToCounter = async () => {
+    if (!order) return
+    setSwitchingToCounter(true)
+    try {
+      const res = await customerApi.switchOrderToCounter(cafeId, order.order_id)
+      setOrder(res.order)
+      toast.success('Switched to Pay at Counter — order sent to kitchen!')
+    } catch (err) {
+      toast.error(parseApiError(err, 'Could not switch to Pay at Counter').message)
+    } finally {
+      setSwitchingToCounter(false)
     }
   }
 
@@ -282,6 +298,32 @@ export function OrderTrackingPage() {
             )}
           </div>
         </div>
+
+        {order.payment_mode === 'online' &&
+          order.payment_status !== 'paid' &&
+          order.status === 'pending' && (
+            <div className="rounded-xl border border-[#fecaca] bg-[#fef2f2] dark:border-[#7f1d1d] dark:bg-[#3b1518] px-4 py-3 text-xs text-[#b91c1c] dark:text-[#fca5a5] flex flex-wrap items-center justify-between gap-3">
+              <p>
+                <strong>Waiting for online payment:</strong> This order will be sent to the kitchen
+                after payment succeeds, or you can switch to Pay at Counter.
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                {gatewayStatus?.configured && (
+                  <Button size="sm" variant="primary" loading={payingOnline} onClick={handlePayOnline}>
+                    {order.payment_status === 'failed' ? 'Retry Payment' : 'Pay Now Online'}
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  loading={switchingToCounter}
+                  onClick={handleSwitchToCounter}
+                >
+                  Switch to Pay at Counter
+                </Button>
+              </div>
+            </div>
+          )}
 
         {order.payment_mode === 'counter' &&
           order.payment_status !== 'paid' &&

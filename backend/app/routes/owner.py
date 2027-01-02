@@ -10,15 +10,28 @@ from app.models.category import Category
 from app.models.discount import Discount
 from app.models.menu_item import MenuItem
 from app.models.order import Order, OrderItem, OrderItemAddon
+from app.models.platform import Invoice, Plan
 from app.models.user import User
 from app.routes.admin import register_shared_routes
 from app.routes.auth import owner_login_handler
 from app.schemas.discount_schema import DiscountCreateSchema, DiscountUpdateSchema
+from app.schemas.payment_schema import (
+    CafePaymentGatewaySaveSchema,
+    InvoicePaymentFailedSchema,
+    InvoicePaymentVerifySchema,
+)
+from app.services.payment_service import PaymentService
 from app.services.subscription_service import (
+    _aware,
+    assign_subscription,
+    change_subscription_plan,
     check_cafe_plan_limit,
     check_cafe_write_allowed,
+    generate_renewal_invoice_for_subscription,
+    get_default_grace_days,
     get_latest_cafe_subscription,
     is_subscription_read_only,
+    utcnow,
 )
 from app.utils.decorators import role_required
 from app.utils.error_handlers import BadRequestError, ConflictError, NotFoundError, UnprocessableError
@@ -28,6 +41,9 @@ owner_bp = Blueprint("owner", __name__, url_prefix="/owner")
 
 discount_create_schema = DiscountCreateSchema()
 discount_update_schema = DiscountUpdateSchema()
+cafe_gateway_save_schema = CafePaymentGatewaySaveSchema()
+invoice_payment_verify_schema = InvoicePaymentVerifySchema()
+invoice_payment_failed_schema = InvoicePaymentFailedSchema()
 
 
 # ---------------------------------------------------------------------------
@@ -348,6 +364,235 @@ def owner_subscription_status():
         "subscription": sub.to_dict(include_plan=True) if sub else None,
         "is_read_only": is_subscription_read_only(sub),
     }, 200
+
+
+# ---------------------------------------------------------------------------
+# Per-Cafe Payment Gateway Configuration (Owner-only)
+# ---------------------------------------------------------------------------
+@role_required("owner")
+def get_owner_payment_gateway_handler():
+    return {"gateway": PaymentService.get_owner_cafe_gateway(g.current_cafe_id)}, 200
+
+
+@role_required("owner")
+def save_owner_payment_gateway_handler():
+    payload = cafe_gateway_save_schema.load(get_json_body())
+    PaymentService.save_cafe_gateway(
+        g.current_cafe_id,
+        key_id=payload["key_id"],
+        key_secret=payload.get("key_secret"),
+        webhook_secret=payload.get("webhook_secret"),
+        is_enabled=payload.get("is_enabled", True),
+    )
+    return {"gateway": PaymentService.get_owner_cafe_gateway(g.current_cafe_id)}, 200
+
+
+@role_required("owner")
+def test_owner_payment_gateway_handler():
+    PaymentService.test_cafe_gateway(g.current_cafe_id)
+    return {"gateway": PaymentService.get_owner_cafe_gateway(g.current_cafe_id)}, 200
+
+
+@role_required("owner")
+def disable_owner_payment_gateway_handler():
+    PaymentService.disable_cafe_gateway(g.current_cafe_id)
+    return {"gateway": PaymentService.get_owner_cafe_gateway(g.current_cafe_id)}, 200
+
+
+owner_bp.add_url_rule(
+    "/payment-gateway", view_func=get_owner_payment_gateway_handler, methods=["GET"]
+)
+owner_bp.add_url_rule(
+    "/payment-gateway", view_func=save_owner_payment_gateway_handler, methods=["PUT"]
+)
+owner_bp.add_url_rule(
+    "/payment-gateway/test", view_func=test_owner_payment_gateway_handler, methods=["POST"]
+)
+owner_bp.add_url_rule(
+    "/payment-gateway/disable",
+    view_func=disable_owner_payment_gateway_handler,
+    methods=["POST"],
+)
+
+
+# ---------------------------------------------------------------------------
+# Owner Platform Subscription Billing (Money to Platform via .env keys)
+# ---------------------------------------------------------------------------
+@owner_bp.get("/billing")
+@role_required("owner")
+def owner_billing_overview():
+    sub = get_latest_cafe_subscription(g.current_cafe_id)
+    now = utcnow()
+    expiry_at = None
+    if sub:
+        expiry_at = (
+            _aware(sub.trial_ends_at)
+            if sub.status == "trial"
+            else _aware(sub.current_period_end)
+        )
+    days_remaining = (
+        max(0, int(((expiry_at - now).total_seconds() + 86399) // 86400))
+        if expiry_at and expiry_at > now
+        else 0
+    )
+
+    invoices = (
+        Invoice.query.filter_by(cafe_id=g.current_cafe_id)
+        .order_by(Invoice.created_at.desc(), Invoice.invoice_id.desc())
+        .all()
+    )
+    plans = (
+        Plan.query.filter_by(is_active=True)
+        .order_by(Plan.price_monthly.asc(), Plan.plan_id.asc())
+        .all()
+    )
+
+    return {
+        "subscription": sub.to_dict(include_plan=True) if sub else None,
+        "is_read_only": is_subscription_read_only(sub),
+        "days_remaining": days_remaining,
+        "grace_period_days": get_default_grace_days(),
+        "invoices": [inv.to_dict() for inv in invoices],
+        "plans": [p.to_dict() for p in plans],
+        "platform_gateway": PaymentService.get_platform_gateway_status(),
+    }, 200
+
+
+@owner_bp.post("/billing/renew")
+@role_required("owner")
+def owner_create_renewal_or_plan_invoice():
+    raw = request.get_json(silent=True)
+    payload = raw if isinstance(raw, dict) else {}
+
+    plan_id = payload.get("plan_id")
+    billing_cycle = payload.get("billing_cycle")
+    coupon_code = payload.get("coupon_code")
+    billing_gstin = payload.get("billing_gstin")
+    effective = (payload.get("effective") or "auto").strip().lower()
+    if effective not in ("auto", "immediate", "next_cycle", "renewal"):
+        raise BadRequestError("effective must be one of auto, immediate, next_cycle, renewal")
+    if billing_cycle is not None and billing_cycle not in ("monthly", "yearly"):
+        raise BadRequestError("billing_cycle must be 'monthly' or 'yearly'")
+
+    sub = get_latest_cafe_subscription(g.current_cafe_id)
+    target_plan = None
+    if plan_id is not None:
+        if isinstance(plan_id, bool) or not isinstance(plan_id, int):
+            raise BadRequestError("plan_id must be an integer")
+        target_plan = Plan.query.filter_by(plan_id=plan_id, is_active=True).first()
+        if target_plan is None:
+            raise NotFoundError("Selected subscription plan not found or inactive")
+
+    if sub is None:
+        if target_plan is None:
+            raise BadRequestError("Select a subscription plan to get started")
+        sub, invoice = assign_subscription(
+            cafe=g.current_cafe,
+            plan=target_plan,
+            billing_cycle=billing_cycle or "monthly",
+            start_as_trial=False,
+            coupon_code=coupon_code,
+            generate_invoice_flag=True,
+            billing_gstin=billing_gstin,
+        )
+        return {
+            "invoice": invoice.to_dict() if invoice else None,
+            "subscription": sub.to_dict(include_plan=True),
+        }, 201
+
+    if sub.status in ("expired", "cancelled") and target_plan is not None:
+        # Reactivate via renewal/plan update
+        invoice = generate_renewal_invoice_for_subscription(
+            sub,
+            plan_override=target_plan,
+            cycle_override=billing_cycle or sub.billing_cycle,
+            coupon_code=coupon_code,
+            billing_gstin=billing_gstin,
+        )
+        return {
+            "invoice": invoice.to_dict(),
+            "subscription": sub.to_dict(include_plan=True),
+        }, 201
+
+    is_plan_or_cycle_change = bool(
+        (target_plan is not None and target_plan.plan_id != sub.plan_id)
+        or (billing_cycle is not None and billing_cycle != sub.billing_cycle)
+    )
+    if is_plan_or_cycle_change and effective != "renewal":
+        plan_to_use = target_plan or sub.plan
+        updated_sub, invoice = change_subscription_plan(
+            sub,
+            new_plan=plan_to_use,
+            billing_cycle=billing_cycle or sub.billing_cycle,
+            coupon_code=coupon_code,
+            generate_invoice_flag=True,
+            effective="auto" if effective == "auto" else effective,
+        )
+        return {
+            "invoice": invoice.to_dict() if invoice else None,
+            "subscription": updated_sub.to_dict(include_plan=True),
+        }, 201
+
+    invoice = generate_renewal_invoice_for_subscription(
+        sub,
+        plan_override=target_plan,
+        cycle_override=billing_cycle,
+        coupon_code=coupon_code,
+        billing_gstin=billing_gstin,
+    )
+    return {
+        "invoice": invoice.to_dict(),
+        "subscription": sub.to_dict(include_plan=True),
+    }, 200
+
+
+@owner_bp.post("/billing/invoices/<int:invoice_id>/razorpay/order")
+@role_required("owner")
+def owner_create_invoice_razorpay_order(invoice_id: int):
+    invoice = Invoice.query.filter_by(
+        invoice_id=invoice_id, cafe_id=g.current_cafe_id
+    ).first()
+    if invoice is None:
+        raise NotFoundError("Invoice not found")
+    payment = PaymentService.create_subscription_invoice_order(invoice)
+    return {"payment": payment}, 201
+
+
+@owner_bp.post("/billing/invoices/<int:invoice_id>/razorpay/verify")
+@role_required("owner")
+def owner_verify_invoice_razorpay_payment(invoice_id: int):
+    invoice = Invoice.query.filter_by(
+        invoice_id=invoice_id, cafe_id=g.current_cafe_id
+    ).first()
+    if invoice is None:
+        raise NotFoundError("Invoice not found")
+    payload = invoice_payment_verify_schema.load(get_json_body())
+    updated_invoice, updated_sub = PaymentService.verify_subscription_invoice_payment(
+        invoice,
+        razorpay_order_id=payload["razorpay_order_id"],
+        razorpay_payment_id=payload["razorpay_payment_id"],
+        razorpay_signature=payload["razorpay_signature"],
+    )
+    return {
+        "invoice": updated_invoice.to_dict(),
+        "subscription": updated_sub.to_dict(include_plan=True) if updated_sub else None,
+    }, 200
+
+
+@owner_bp.post("/billing/invoices/<int:invoice_id>/razorpay/failed")
+@role_required("owner")
+def owner_record_invoice_razorpay_failure(invoice_id: int):
+    invoice = Invoice.query.filter_by(
+        invoice_id=invoice_id, cafe_id=g.current_cafe_id
+    ).first()
+    if invoice is None:
+        raise NotFoundError("Invoice not found")
+    raw = request.get_json(silent=True)
+    payload = invoice_payment_failed_schema.load(raw if isinstance(raw, dict) else {})
+    updated_invoice = PaymentService.mark_subscription_invoice_failed(
+        invoice, razorpay_order_id=payload.get("razorpay_order_id")
+    )
+    return {"invoice": updated_invoice.to_dict()}, 200
 
 
 owner_bp.add_url_rule("/discounts", view_func=list_discounts_handler, methods=["GET"])

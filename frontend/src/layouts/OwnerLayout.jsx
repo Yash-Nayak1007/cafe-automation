@@ -1,5 +1,6 @@
 import {
   ChefHat,
+  CreditCard,
   LayoutDashboard,
   QrCode,
   Settings,
@@ -18,6 +19,7 @@ const OWNER_NAV_ITEMS = [
   { to: '/owner/discounts', label: 'Discounts', icon: Tag },
   { to: '/owner/qr', label: 'Table QR Codes', icon: QrCode },
   { to: '/owner/staff', label: 'Staff & Roles', icon: Users },
+  { to: '/owner/billing', label: 'Billing & Plan', icon: CreditCard },
   { to: '/owner/settings', label: 'Cafe Settings', icon: Settings },
 ]
 

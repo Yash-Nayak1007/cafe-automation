@@ -256,6 +256,23 @@ def test_customer_menu_quote_order_snapshots_and_lifecycle(client, app):
         == 409
     )
 
+    # Configure & verify this cafe's own Razorpay gateway before online checkout
+    cafe_secret = "cafe_secret_orders_123456"
+    save_gw = client.put(
+        "/owner/payment-gateway",
+        headers=auth_headers(token),
+        json={
+            "key_id": "rzp_test_orderscafe123",
+            "key_secret": cafe_secret,
+            "is_enabled": True,
+        },
+    )
+    assert save_gw.status_code == 200
+    assert (
+        client.post("/owner/payment-gateway/test", headers=auth_headers(token)).status_code
+        == 200
+    )
+
     # Razorpay payment flow on order2 (mock mode in TestingConfig)
     gw_res = client.post(
         f"/customer/cafes/{cafe_id}/payments/razorpay/order",
@@ -278,7 +295,7 @@ def test_customer_menu_quote_order_snapshots_and_lifecycle(client, app):
     assert bad_verify.status_code == 400
 
     valid_sig = PaymentService.compute_signature(
-        rzp_order_id, rzp_payment_id, app.config["RAZORPAY_KEY_SECRET"]
+        rzp_order_id, rzp_payment_id, cafe_secret
     )
     ok_verify = client.post(
         f"/customer/cafes/{cafe_id}/payments/razorpay/verify",

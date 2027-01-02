@@ -164,6 +164,9 @@ class SubscriptionChangePlanSchema(Schema):
         load_default=None, allow_none=True, as_string=False, places=2
     )
     generate_invoice = fields.Boolean(load_default=True)
+    effective = fields.String(
+        load_default="auto", validate=validate.OneOf(("auto", "immediate", "next_cycle"))
+    )
 
 
 class SubscriptionExtendSchema(Schema):

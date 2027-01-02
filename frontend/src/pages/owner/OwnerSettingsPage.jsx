@@ -4,6 +4,7 @@ import toast from 'react-hot-toast'
 import { Link } from 'react-router-dom'
 import { ownerApi } from '../../api'
 import { Button, ErrorState, Input, Select, Skeleton, Textarea } from '../../components'
+import { PaymentGatewaySettingsCard } from '../../components/payments/PaymentGatewaySettingsCard'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { useAuthStore } from '../../store/authStore'
 import { parseApiError } from '../../utils/apiErrors'
@@ -309,6 +310,12 @@ export function OwnerSettingsPage() {
               </Button>
             </div>
           </form>
+
+          <PaymentGatewaySettingsCard
+            gatewayApi={ownerApi}
+            cafeId={cafe?.cafe_id}
+            onUpdated={() => loadCafe()}
+          />
 
           <section className="rounded-[12px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-5 space-y-3 shadow-[var(--shadow-card)]">
             <div className="flex items-center gap-2">

@@ -49,6 +49,13 @@ export const foodCourtApi = {
     return data
   },
 
+  async switchStallOrderToCounter(foodCourtId, fcOrderId, orderId) {
+    const { data } = await apiClient.post(
+      `/foodcourt/${foodCourtId}/orders/${fcOrderId}/stalls/${orderId}/switch-to-counter`,
+    )
+    return data
+  },
+
   async getReadyDisplay(foodCourtId) {
     const { data } = await apiClient.get(`/foodcourt/${foodCourtId}/display`)
     return data

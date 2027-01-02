@@ -182,6 +182,26 @@ def test_food_court_quote_split_payment_kitchen_isolation_and_partial_cancel(cli
     assert q["tax"] == 33.0
     assert q["total"] == 413.0
 
+    # Configure separate per-stall Razorpay gateways for Stall 1 and Stall 2
+    s1_secret = "stall1_secret_fc_001"
+    s2_secret = "stall2_secret_fc_002"
+    for tok, kid, ksec in (
+        (ctx["s1_token"], "rzp_test_stall1fc001", s1_secret),
+        (ctx["s2_token"], "rzp_test_stall2fc002", s2_secret),
+    ):
+        assert (
+            client.put(
+                "/owner/payment-gateway",
+                headers=auth_headers(tok),
+                json={"key_id": kid, "key_secret": ksec, "is_enabled": True},
+            ).status_code
+            == 200
+        )
+        assert (
+            client.post("/owner/payment-gateway/test", headers=auth_headers(tok)).status_code
+            == 200
+        )
+
     # Place multi-stall order for table 5 -> split into 2 linked sub-orders
     order_res = client.post(
         f"/foodcourt/{fc_id}/orders",
@@ -204,35 +224,88 @@ def test_food_court_quote_split_payment_kitchen_isolation_and_partial_cancel(cli
     s1_order_id = sub_by_cafe[ctx["s1_id"]]["order_id"]
     s2_order_id = sub_by_cafe[ctx["s2_id"]]["order_id"]
 
-    # Single mock Razorpay payment updates BOTH parent and child sub-orders
-    app.config["RAZORPAY_KEY_ID"] = "rzp_test_mockkey123"
-    app.config["RAZORPAY_KEY_SECRET"] = "mock_secret_xyz"
-    app.config["RAZORPAY_MOCK_MODE"] = True
-
-    pay_create = client.post(
-        f"/foodcourt/{fc_id}/payments/razorpay/order",
-        json={"fc_order_id": fc_order_id},
+    # Combined food court Razorpay endpoint is removed (per-stall payments only)
+    assert (
+        client.post(
+            f"/foodcourt/{fc_id}/payments/razorpay/order",
+            json={"fc_order_id": fc_order_id},
+        ).status_code
+        == 404
     )
-    assert pay_create.status_code == 201, pay_create.get_json()
-    rzp_order_id = pay_create.get_json()["payment"]["razorpay_order_id"]
-    rzp_payment_id = "pay_mock_fc_001"
-    sig = hmac.new(
-        b"mock_secret_xyz",
-        f"{rzp_order_id}|{rzp_payment_id}".encode("utf-8"),
+
+    # Unpaid online stall orders stay hidden from kitchen queues and cannot move to preparing
+    assert (
+        client.get("/manager/orders/queue", headers=auth_headers(ctx["s1_staff_token"])).get_json()[
+            "orders"
+        ]
+        == []
+    )
+    assert (
+        client.patch(
+            f"/manager/orders/{s1_order_id}/status",
+            headers=auth_headers(ctx["s1_staff_token"]),
+            json={"status": "preparing"},
+        ).status_code
+        == 409
+    )
+
+    # Pay Stall 1 directly to Stall 1's Razorpay account; Stall 2 remains unpaid and out of kitchen queue
+    p1 = client.post(
+        f"/customer/cafes/{ctx['s1_id']}/payments/razorpay/order",
+        json={"order_id": s1_order_id},
+    )
+    assert p1.status_code == 201, p1.get_json()
+    p1_data = p1.get_json()["payment"]
+    assert p1_data["razorpay_key_id"] == "rzp_test_stall1fc001"
+    sig1 = hmac.new(
+        s1_secret.encode("utf-8"),
+        f"{p1_data['razorpay_order_id']}|pay_mock_s1_001".encode("utf-8"),
         hashlib.sha256,
     ).hexdigest()
-
-    pay_verify = client.post(
-        f"/foodcourt/{fc_id}/payments/razorpay/verify",
+    v1 = client.post(
+        f"/customer/cafes/{ctx['s1_id']}/payments/razorpay/verify",
         json={
-            "fc_order_id": fc_order_id,
-            "razorpay_order_id": rzp_order_id,
-            "razorpay_payment_id": rzp_payment_id,
-            "razorpay_signature": sig,
+            "order_id": s1_order_id,
+            "razorpay_order_id": p1_data["razorpay_order_id"],
+            "razorpay_payment_id": "pay_mock_s1_001",
+            "razorpay_signature": sig1,
         },
     )
-    assert pay_verify.status_code == 200, pay_verify.get_json()
-    verified_fc = pay_verify.get_json()["food_court_order"]
+    assert v1.status_code == 200, v1.get_json()
+    assert v1.get_json()["order"]["payment_status"] == "paid"
+
+    q1_mid = client.get("/manager/orders/queue", headers=auth_headers(ctx["s1_staff_token"])).get_json()["orders"]
+    q2_mid = client.get("/manager/orders/queue", headers=auth_headers(ctx["s2_staff_token"])).get_json()["orders"]
+    assert [o["order_id"] for o in q1_mid] == [s1_order_id]
+    assert q2_mid == []
+
+    # Pay Stall 2 directly to Stall 2's Razorpay account -> parent fc_order becomes paid too
+    p2 = client.post(
+        f"/customer/cafes/{ctx['s2_id']}/payments/razorpay/order",
+        json={"order_id": s2_order_id},
+    )
+    assert p2.status_code == 201, p2.get_json()
+    p2_data = p2.get_json()["payment"]
+    assert p2_data["razorpay_key_id"] == "rzp_test_stall2fc002"
+    sig2 = hmac.new(
+        s2_secret.encode("utf-8"),
+        f"{p2_data['razorpay_order_id']}|pay_mock_s2_001".encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+    v2 = client.post(
+        f"/customer/cafes/{ctx['s2_id']}/payments/razorpay/verify",
+        json={
+            "order_id": s2_order_id,
+            "razorpay_order_id": p2_data["razorpay_order_id"],
+            "razorpay_payment_id": "pay_mock_s2_001",
+            "razorpay_signature": sig2,
+        },
+    )
+    assert v2.status_code == 200, v2.get_json()
+
+    fc_track = client.get(f"/foodcourt/{fc_id}/orders/{fc_order_id}")
+    assert fc_track.status_code == 200
+    verified_fc = fc_track.get_json()["food_court_order"]
     assert verified_fc["payment_status"] == "paid"
     assert all(s["payment_status"] == "paid" for s in verified_fc["sub_orders"])
 

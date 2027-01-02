@@ -65,4 +65,24 @@ export const stallApi = {
     const { data } = await apiClient.get('/stall/today')
     return data
   },
+
+  async getPaymentGateway() {
+    const { data } = await apiClient.get('/stall/payment-gateway')
+    return data
+  },
+
+  async savePaymentGateway(payload) {
+    const { data } = await apiClient.put('/stall/payment-gateway', payload)
+    return data
+  },
+
+  async testPaymentGateway() {
+    const { data } = await apiClient.post('/stall/payment-gateway/test')
+    return data
+  },
+
+  async disablePaymentGateway() {
+    const { data } = await apiClient.post('/stall/payment-gateway/disable')
+    return data
+  },
 }

@@ -35,6 +35,9 @@ class FoodCourtStallItemsSchema(Schema):
     discount_code = fields.String(
         load_default=None, allow_none=True, validate=validate.Length(max=50)
     )
+    payment_mode = fields.String(
+        load_default=None, allow_none=True, validate=validate.OneOf(("online", "counter"))
+    )
     items = fields.List(
         fields.Nested(OrderItemInputSchema),
         required=True,
@@ -43,10 +46,13 @@ class FoodCourtStallItemsSchema(Schema):
 
     @pre_load
     def normalize_code(self, data, **kwargs):
-        if isinstance(data, dict) and isinstance(data.get("discount_code"), str):
+        if isinstance(data, dict):
             updated = dict(data)
-            code = updated["discount_code"].strip().upper()
-            updated["discount_code"] = code or None
+            if isinstance(updated.get("discount_code"), str):
+                code = updated["discount_code"].strip().upper()
+                updated["discount_code"] = code or None
+            if isinstance(updated.get("payment_mode"), str):
+                updated["payment_mode"] = updated["payment_mode"].strip().lower() or None
             return updated
         return data
 

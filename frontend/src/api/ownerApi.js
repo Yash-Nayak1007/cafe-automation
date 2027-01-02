@@ -95,4 +95,64 @@ export const ownerApi = {
     const { data } = await apiClient.get('/owner/subscription')
     return data
   },
+
+  /** GET /owner/payment-gateway */
+  async getPaymentGateway() {
+    const { data } = await apiClient.get('/owner/payment-gateway')
+    return data
+  },
+
+  /** PUT /owner/payment-gateway */
+  async savePaymentGateway(payload) {
+    const { data } = await apiClient.put('/owner/payment-gateway', payload)
+    return data
+  },
+
+  /** POST /owner/payment-gateway/test */
+  async testPaymentGateway() {
+    const { data } = await apiClient.post('/owner/payment-gateway/test')
+    return data
+  },
+
+  /** POST /owner/payment-gateway/disable */
+  async disablePaymentGateway() {
+    const { data } = await apiClient.post('/owner/payment-gateway/disable')
+    return data
+  },
+
+  /** GET /owner/billing */
+  async getBilling() {
+    const { data } = await apiClient.get('/owner/billing')
+    return data
+  },
+
+  /** POST /owner/billing/renew */
+  async renewOrChangePlan(payload = {}) {
+    const { data } = await apiClient.post('/owner/billing/renew', payload)
+    return data
+  },
+
+  /** POST /owner/billing/invoices/:invoiceId/razorpay/order */
+  async createInvoiceRazorpayOrder(invoiceId) {
+    const { data } = await apiClient.post(`/owner/billing/invoices/${invoiceId}/razorpay/order`)
+    return data
+  },
+
+  /** POST /owner/billing/invoices/:invoiceId/razorpay/verify */
+  async verifyInvoiceRazorpayPayment(invoiceId, payload) {
+    const { data } = await apiClient.post(
+      `/owner/billing/invoices/${invoiceId}/razorpay/verify`,
+      payload,
+    )
+    return data
+  },
+
+  /** POST /owner/billing/invoices/:invoiceId/razorpay/failed */
+  async failInvoiceRazorpayPayment(invoiceId, payload = {}) {
+    const { data } = await apiClient.post(
+      `/owner/billing/invoices/${invoiceId}/razorpay/failed`,
+      payload,
+    )
+    return data
+  },
 }

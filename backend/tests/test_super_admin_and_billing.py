@@ -306,12 +306,21 @@ def test_plan_limits_gst_invoices_read_only_expiry_and_analytics(client, app):
     )
     assert staff_limit_res.status_code == 402
 
-    # Upgrade to Growth -> 2nd item succeeds
+    # Upgrade to Growth -> pending invoice created first; 2nd item stays blocked until paid
+    change_res = client.post(
+        f"/superadmin/subscriptions/{sub['subscription_id']}/change-plan",
+        headers=auth_headers(super_token),
+        json={"plan_id": growth_id, "billing_cycle": "monthly"},
+    )
+    assert change_res.status_code == 200
+    change_inv = change_res.get_json()["invoice"]
+    assert change_inv["status"] == "pending"
+
     assert (
-        client.post(
-            f"/superadmin/subscriptions/{sub['subscription_id']}/change-plan",
+        client.patch(
+            f"/superadmin/invoices/{change_inv['invoice_id']}",
             headers=auth_headers(super_token),
-            json={"plan_id": growth_id, "billing_cycle": "monthly"},
+            json={"status": "paid"},
         ).status_code
         == 200
     )

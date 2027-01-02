@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { ArrowLeft, BellRing, CreditCard, Receipt, RefreshCw, Store, XCircle } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { Link, useOutletContext, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { foodCourtApi } from '../../api'
 import {
   Badge,
@@ -34,7 +34,6 @@ const TRACKING_STEPS = ORDER_STATUS_FLOW.map((status) => ({
 
 export function FoodCourtOrderTrackingPage() {
   const { foodCourtId, fcOrderId } = useParams()
-  const { foodCourt } = useOutletContext() || {}
   const tableNo = useFoodCourtCartStore((s) => s.tableNo)
   useDocumentTitle(`Order #FC-${fcOrderId}`)
 
@@ -43,19 +42,8 @@ export function FoodCourtOrderTrackingPage() {
   const [error, setError] = useState('')
   const [cancelTarget, setCancelTarget] = useState(null)
   const [cancelling, setCancelling] = useState(false)
-  const [gatewayStatus, setGatewayStatus] = useState(null)
-  const [payingOnline, setPayingOnline] = useState(false)
+  const [busySubOrderId, setBusySubOrderId] = useState(null)
   const [readyAlert, setReadyAlert] = useState(null)
-
-  useEffect(() => {
-    let active = true
-    paymentService.getGatewayStatus().then((status) => {
-      if (active) setGatewayStatus(status)
-    })
-    return () => {
-      active = false
-    }
-  }, [])
 
   const seenReadyOrderIdsRef = useRef(null)
 
@@ -130,27 +118,44 @@ export function FoodCourtOrderTrackingPage() {
     }
   }
 
-  const handlePayOnline = async () => {
-    if (!fcOrder) return
-    setPayingOnline(true)
-    const result = await paymentService.initiateFoodCourtRazorpayPayment({
-      foodCourtId,
-      fcOrder,
-      foodCourt,
+  const handlePaySubOrder = async (sub) => {
+    if (!sub) return
+    setBusySubOrderId(sub.order_id)
+    const result = await paymentService.initiateRazorpayPayment({
+      cafeId: sub.cafe_id,
+      order: sub,
+      cafe: { name: sub.cafe_name || `Stall #${sub.cafe_id}` },
     })
-    setPayingOnline(false)
+    setBusySubOrderId(null)
 
     if (result.status === 'paid') {
-      if (result.foodCourtOrder) setFcOrder(result.foodCourtOrder)
-      else await fetchOrder()
-      toast.success('Single combined payment verified across all stalls!')
+      await fetchOrder()
+      toast.success(`Payment verified for ${sub.cafe_name}! Sent to kitchen.`)
     } else if (result.status === 'failed') {
-      if (result.foodCourtOrder) setFcOrder(result.foodCourtOrder)
+      await fetchOrder()
       toast.error(result.reason || 'Payment failed')
     } else if (result.status === 'cancelled_by_user') {
       toast('Payment cancelled')
     } else if (result.reason) {
       toast.error(result.reason)
+    }
+  }
+
+  const handleSwitchSubToCounter = async (sub) => {
+    if (!sub) return
+    setBusySubOrderId(sub.order_id)
+    try {
+      const res = await foodCourtApi.switchStallOrderToCounter(
+        foodCourtId,
+        fcOrderId,
+        sub.order_id,
+      )
+      setFcOrder(res.food_court_order)
+      toast.success(`${sub.cafe_name} switched to Pay at Counter and sent to kitchen!`)
+    } catch (err) {
+      toast.error(parseApiError(err, 'Could not switch to Pay at Counter').message)
+    } finally {
+      setBusySubOrderId(null)
     }
   }
 
@@ -263,21 +268,6 @@ export function FoodCourtOrderTrackingPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {fcOrder.payment_status !== 'paid' &&
-              fcOrder.status !== 'cancelled' &&
-              gatewayStatus?.configured && (
-                <Button
-                  size="sm"
-                  variant="success"
-                  loading={payingOnline}
-                  onClick={handlePayOnline}
-                  leftIcon={<CreditCard className="h-4 w-4" />}
-                >
-                  {fcOrder.payment_status === 'failed'
-                    ? 'Retry Online Payment'
-                    : `Pay now online (${formatCurrency(fcOrder.total, currency)})`}
-                </Button>
-              )}
             <Link to={`/fc/${foodCourtId}/orders/${fcOrder.fc_order_id}/bill`}>
               <Button variant="secondary" size="sm" leftIcon={<Receipt className="h-4 w-4" />}>
                 Combined Bill / PDF
@@ -317,7 +307,15 @@ export function FoodCourtOrderTrackingPage() {
             label: sub.status,
             tone: 'neutral',
           }
+          const subPayMeta = PAYMENT_STATUS_META[sub.payment_status] || {
+            label: sub.payment_status,
+            tone: 'neutral',
+          }
           const subCurrency = sub.currency || currency
+          const waitingOnlinePay =
+            sub.payment_mode === 'online' &&
+            sub.payment_status !== 'paid' &&
+            sub.status !== 'cancelled'
 
           return (
             <section
@@ -335,6 +333,10 @@ export function FoodCourtOrderTrackingPage() {
                       <Badge tone={subStatus.tone} dot>
                         {subStatus.label}
                       </Badge>
+                      <Badge tone={subPayMeta.tone}>{subPayMeta.label}</Badge>
+                      {sub.razorpay_payment_id && (
+                        <Badge tone="info">RZP: {sub.razorpay_payment_id}</Badge>
+                      )}
                     </div>
                     <p className="text-xs text-[var(--text-secondary)]">
                       Token:{' '}
@@ -371,6 +373,59 @@ export function FoodCourtOrderTrackingPage() {
                   )}
                 </div>
               </div>
+
+              {waitingOnlinePay && (
+                <div className="rounded-xl border border-[#fecaca] bg-[#fef2f2] dark:border-[#7f1d1d] dark:bg-[#3b1518] px-4 py-3 text-xs text-[#b91c1c] dark:text-[#fca5a5] flex flex-wrap items-center justify-between gap-3">
+                  <p>
+                    <strong>Waiting for online payment:</strong> This stall&apos;s order has not
+                    been sent to the kitchen yet. Complete payment or switch to Pay at Counter.
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {sub.online_payment_available && (
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        loading={busySubOrderId === sub.order_id}
+                        onClick={() => handlePaySubOrder(sub)}
+                        leftIcon={<CreditCard className="h-3.5 w-3.5" />}
+                      >
+                        {sub.payment_status === 'failed'
+                          ? `Retry (${formatCurrency(sub.total, subCurrency)})`
+                          : `Pay ${formatCurrency(sub.total, subCurrency)} Online`}
+                      </Button>
+                    )}
+                    {sub.status === 'pending' && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        loading={busySubOrderId === sub.order_id}
+                        onClick={() => handleSwitchSubToCounter(sub)}
+                      >
+                        Switch to Pay at Counter
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {sub.payment_mode === 'counter' &&
+                sub.payment_status !== 'paid' &&
+                sub.status !== 'cancelled' &&
+                sub.online_payment_available && (
+                  <div className="rounded-xl border border-[#fcd34d] bg-[#fefce8] dark:border-[#78350f] dark:bg-[#2d210b] px-4 py-2.5 text-xs text-[#92400e] dark:text-[#fcd34d] flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                      Pay at counter selected ({formatCurrency(sub.total, subCurrency)}).
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      loading={busySubOrderId === sub.order_id}
+                      onClick={() => handlePaySubOrder(sub)}
+                    >
+                      Pay Online Instead
+                    </Button>
+                  </div>
+                )}
 
               <Stepper
                 steps={TRACKING_STEPS}

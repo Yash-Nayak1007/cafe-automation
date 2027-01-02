@@ -41,6 +41,8 @@ def create_app(config_name: str | None = None) -> Flask:
             )
         if "RAZORPAY_WEBHOOK_SECRET" in env_vals and env_vals["RAZORPAY_WEBHOOK_SECRET"] is not None:
             app.config["RAZORPAY_WEBHOOK_SECRET"] = env_vals["RAZORPAY_WEBHOOK_SECRET"]
+        if "PAYMENT_ENCRYPTION_KEY" in env_vals and env_vals["PAYMENT_ENCRYPTION_KEY"] is not None:
+            app.config["PAYMENT_ENCRYPTION_KEY"] = env_vals["PAYMENT_ENCRYPTION_KEY"]
         if "FRONTEND_URL" in env_vals and env_vals["FRONTEND_URL"]:
             app.config["FRONTEND_URL"] = env_vals["FRONTEND_URL"].rstrip("/")
         if "VAPID_PUBLIC_KEY" in env_vals and env_vals["VAPID_PUBLIC_KEY"] is not None:
@@ -88,9 +90,9 @@ def create_app(config_name: str | None = None) -> Flask:
         food_court_bp,
         manager_bp,
         owner_bp,
-        payment_bp,
         stall_bp,
         super_admin_bp,
+        webhooks_bp,
     )
 
     app.register_blueprint(health_bp)
@@ -100,11 +102,23 @@ def create_app(config_name: str | None = None) -> Flask:
     app.register_blueprint(manager_bp)
     app.register_blueprint(customer_bp)
     app.register_blueprint(food_court_bp)
-    app.register_blueprint(payment_bp)
     app.register_blueprint(stall_bp)
     app.register_blueprint(super_admin_bp)
+    app.register_blueprint(webhooks_bp)
 
     register_error_handlers(app)
+
+    import json as _json
+    import click
+
+    @app.cli.command("billing-renewals")
+    @click.option("--dry-run", is_flag=True, help="Evaluate without writing invoices or status changes.")
+    def billing_renewals_command(dry_run: bool):
+        """Generate renewal invoices 7 days before expiry and advance grace periods."""
+        from app.services.subscription_service import run_daily_subscription_billing
+
+        summary = run_daily_subscription_billing(dry_run=dry_run)
+        click.echo(_json.dumps(summary))
 
     if selected_config != "testing":
         if os.getenv("SUPERADMIN_EMAIL"):

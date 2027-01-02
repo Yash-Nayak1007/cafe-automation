@@ -2,6 +2,7 @@ import { useState } from 'react'
 import {
   BarChart3,
   ChefHat,
+  CreditCard,
   KeyRound,
   LogOut,
   QrCode,
@@ -20,6 +21,7 @@ import { StallMenuTab } from '../../components/stall/StallMenuTab'
 import { StallOrdersTab } from '../../components/stall/StallOrdersTab'
 import { StallStaffTab } from '../../components/stall/StallStaffTab'
 import { StallTodayTab } from '../../components/stall/StallTodayTab'
+import { OwnerBillingPage } from '../owner/OwnerBillingPage'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { useAuthStore } from '../../store/authStore'
 import { parseApiError } from '../../utils/apiErrors'
@@ -51,7 +53,12 @@ export function StallConsolePage() {
     { id: 'handover', label: 'Handover', icon: ShieldCheck },
     { id: 'menu', label: 'Menu', icon: UtensilsCrossed },
     { id: 'today', label: 'Today', icon: BarChart3 },
-    ...(isOwner ? [{ id: 'staff', label: 'Staff', icon: Users }] : []),
+    ...(isOwner
+      ? [
+          { id: 'staff', label: 'Staff', icon: Users },
+          { id: 'billing', label: 'Billing', icon: CreditCard },
+        ]
+      : []),
   ]
 
   const handleToggleOpen = async () => {
@@ -212,6 +219,8 @@ export function StallConsolePage() {
         )}
 
         {activeTab === 'staff' && isOwner && <StallStaffTab />}
+
+        {activeTab === 'billing' && isOwner && <OwnerBillingPage embedded />}
       </main>
     </div>
   )

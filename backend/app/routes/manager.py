@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 
 from flask import Blueprint, g, request
+from sqlalchemy import or_
 from sqlalchemy.orm import joinedload
 
 from app.extensions import db
@@ -46,6 +47,7 @@ def manager_shift_summary():
         Order.query.filter(
             Order.cafe_id == cafe_id,
             Order.status.in_(ACTIVE_TICKET_STATUSES),
+            or_(Order.payment_mode != "online", Order.payment_status == "paid"),
         )
         .order_by(Order.created_at.asc(), Order.order_id.asc())
         .all()
@@ -144,6 +146,7 @@ def manager_orders_queue():
     query = Order.query.filter(
         Order.cafe_id == g.current_cafe_id,
         Order.status.in_(ACTIVE_TICKET_STATUSES),
+        or_(Order.payment_mode != "online", Order.payment_status == "paid"),
     )
 
     if status_filter:

@@ -90,6 +90,27 @@ def _setup_food_court_with_stall(client, app, *, cafe_name="Spice Stall", owner_
     return super_token, fc_id, stall_id, owner_token, item_id
 
 
+def _configure_stall_gateway(
+    client,
+    owner_token: str,
+    *,
+    key_id: str = "rzp_test_stall123456",
+    key_secret: str = "stall_secret_123456",
+):
+    save_res = client.put(
+        "/owner/payment-gateway",
+        headers=auth_headers(owner_token),
+        json={"key_id": key_id, "key_secret": key_secret, "is_enabled": True},
+    )
+    assert save_res.status_code == 200, save_res.get_json()
+    test_res = client.post(
+        "/owner/payment-gateway/test",
+        headers=auth_headers(owner_token),
+    )
+    assert test_res.status_code == 200, test_res.get_json()
+    return key_id, key_secret
+
+
 def test_stall_qr_endpoints_and_directory_separation(client, app):
     # Create one standalone cafe + one food court stall
     standalone = register_cafe_owner(
@@ -277,6 +298,7 @@ def test_token_uniqueness_under_concurrency_and_daily_reset(tmp_path, monkeypatc
         _sa, _fc, s1_id, s1_token, item1_id = _setup_food_court_with_stall(
             client, app, cafe_name="Conc Stall 1", owner_email="c1@fc.test"
         )
+        _configure_stall_gateway(client, s1_token, key_id="rzp_test_concstall1", key_secret="conc_secret_1")
         reg2 = register_cafe_owner(
             client, cafe_name="Conc Stall 2", owner_name="O2", email="c2@fc.test"
         )
@@ -532,6 +554,12 @@ def test_online_payment_incentive_server_pricing_and_priority_queue(client, app)
         },
     )
     assert cfg_res.status_code == 200
+    _kid, stall_secret = _configure_stall_gateway(
+        client,
+        owner_token,
+        key_id="rzp_test_incstall123",
+        key_secret="inc_stall_secret_123",
+    )
 
     # Counter quote: subtotal=300, tax=5%=15, counter_total=315.0; online_total=(300-25)*1.05=288.75
     counter_q = client.post(
@@ -579,7 +607,7 @@ def test_online_payment_incentive_server_pricing_and_priority_queue(client, app)
     rzp_order_id = rzp_res.get_json()["payment"]["razorpay_order_id"]
     with app.app_context():
         sig = PaymentService.compute_signature(
-            rzp_order_id, "pay_test_123", app.config["RAZORPAY_KEY_SECRET"]
+            rzp_order_id, "pay_test_123", stall_secret
         )
     ver_res = client.post(
         f"/customer/cafes/{stall_id}/payments/razorpay/verify",
@@ -613,6 +641,12 @@ def test_ready_push_notification_trigger_410_cleanup_and_tv_display(client, app,
 
     _sa, fc_id, stall_id, owner_token, item_id = _setup_food_court_with_stall(
         client, app, owner_email="push@fc.test"
+    )
+    _, push_secret = _configure_stall_gateway(
+        client,
+        owner_token,
+        key_id="rzp_test_pushstall123",
+        key_secret="push_stall_secret_123",
     )
 
     vapid_res = client.get("/customer/push/vapid-public-key")
@@ -651,6 +685,26 @@ def test_ready_push_notification_trigger_410_cleanup_and_tv_display(client, app,
             raise WebPushException("Subscription expired", response=SimpleNamespace(status_code=410))
 
     monkeypatch.setattr("app.services.notification_service.webpush", fake_webpush)
+
+    # Pay the online order using this stall's own secret so kitchen can start preparing
+    pay_ord = client.post(
+        f"/customer/cafes/{stall_id}/payments/razorpay/order",
+        json={"order_id": order_id},
+    )
+    assert pay_ord.status_code == 201
+    rzp_order_id = pay_ord.get_json()["payment"]["razorpay_order_id"]
+    with app.app_context():
+        sig = PaymentService.compute_signature(rzp_order_id, "pay_push_001", push_secret)
+    ver_ord = client.post(
+        f"/customer/cafes/{stall_id}/payments/razorpay/verify",
+        json={
+            "order_id": order_id,
+            "razorpay_order_id": rzp_order_id,
+            "razorpay_payment_id": "pay_push_001",
+            "razorpay_signature": sig,
+        },
+    )
+    assert ver_ord.status_code == 200
 
     # Mark preparing -> ready
     assert (

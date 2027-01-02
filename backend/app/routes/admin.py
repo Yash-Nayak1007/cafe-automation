@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from flask import Blueprint, current_app, g, request
 from sqlalchemy import func, or_
 from sqlalchemy.orm import joinedload
@@ -59,7 +61,12 @@ from app.services.menu_service import (
     get_cafe_menu_item,
     replace_item_variants,
 )
-from app.services.order_service import cancel_order, get_cafe_order, transition_order_status
+from app.services.order_service import (
+    cancel_order,
+    get_cafe_order,
+    sync_food_court_order_payment_status,
+    transition_order_status,
+)
 from app.services.subscription_service import (
     check_cafe_plan_limit,
     check_cafe_write_allowed,
@@ -842,9 +849,17 @@ def update_order_payment_handler(order_id: int):
     payload = order_payment_update_schema.load(get_json_body())
     order = get_cafe_order(g.current_cafe_id, order_id)
 
-    order.payment_status = payload["payment_status"]
+    new_pay_status = payload["payment_status"]
+    order.payment_status = new_pay_status
+    if new_pay_status == "refunded":
+        order.refunded_at = order.refunded_at or datetime.now(timezone.utc)
+    elif new_pay_status == "paid":
+        order.refunded_at = None
     if "payment_method" in payload and payload["payment_method"] is not None:
         order.payment_method = payload["payment_method"]
+
+    if order.fc_order_id:
+        sync_food_court_order_payment_status(order.fc_order_id)
 
     db.session.commit()
     return {"order": order.to_dict(include_items=True)}, 200

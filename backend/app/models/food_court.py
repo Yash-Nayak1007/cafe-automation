@@ -76,6 +76,7 @@ class FoodCourt(db.Model):
                     "status": s.status,
                     "currency": s.currency,
                     "tax_percent": float(s.tax_percent) if s.tax_percent is not None else 0.0,
+                    "online_payment_available": s.online_payment_available,
                 }
                 for s in self.stalls
                 if s.is_active and s.status != "deleted"
@@ -222,6 +223,9 @@ class FoodCourtOrder(db.Model):
                 sub_dict["cafe_slug"] = sub.cafe.slug if sub.cafe else None
                 sub_dict["cuisine"] = sub.cafe.cuisine if sub.cafe else None
                 sub_dict["currency"] = sub.cafe.currency if sub.cafe else "INR"
+                sub_dict["online_payment_available"] = (
+                    sub.cafe.online_payment_available if sub.cafe else False
+                )
                 sub_list.append(sub_dict)
             data["sub_orders"] = sub_list
             data["ready_stalls"] = [

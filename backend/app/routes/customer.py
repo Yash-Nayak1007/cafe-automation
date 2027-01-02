@@ -15,7 +15,12 @@ from app.schemas.payment_schema import (
     PaymentVerifySchema,
 )
 from app.services.notification_service import subscribe_order_push
-from app.services.order_service import cancel_order, get_cafe_order, place_order
+from app.services.order_service import (
+    cancel_order,
+    get_cafe_order,
+    place_order,
+    switch_order_to_counter,
+)
 from app.services.payment_service import PaymentService
 from app.services.pricing_service import calculate_order_quote, ensure_cafe_orderable
 from app.utils.error_handlers import BadRequestError, NotFoundError
@@ -66,6 +71,7 @@ def _public_cafe_dict(cafe: Cafe) -> dict:
         "prioritise_paid_orders": bool(
             True if cafe.prioritise_paid_orders is None else cafe.prioritise_paid_orders
         ),
+        "online_payment_available": cafe.online_payment_available,
     }
     if cafe.food_court is not None:
         payload["food_court"] = {
@@ -286,18 +292,46 @@ def cancel_customer_order(cafe_id: int, order_id: int):
     return {"order": order.to_dict(include_items=True, include_pickup_code=True)}, 200
 
 
+@customer_bp.post("/cafes/<int:cafe_id>/orders/<int:order_id>/switch-to-counter")
+def switch_customer_order_to_counter(cafe_id: int, order_id: int):
+    _get_active_cafe(cafe_id)
+    order = get_cafe_order(cafe_id, order_id)
+    updated = switch_order_to_counter(order)
+    return {"order": updated.to_dict(include_items=True, include_pickup_code=True)}, 200
+
+
 # ---------------------------------------------------------------------------
-# PAYMENT GATEWAY ENDPOINTS (Razorpay Standard Checkout)
+# PAYMENT GATEWAY ENDPOINTS (Per-Cafe Razorpay Standard Checkout)
 # ---------------------------------------------------------------------------
+@customer_bp.get("/cafes/<int:cafe_id>/payments/razorpay/status")
+def get_cafe_razorpay_gateway_status(cafe_id: int):
+    """Public check returning whether this specific cafe has a verified Razorpay gateway."""
+    cafe = _get_active_cafe(cafe_id)
+    return {"gateway": PaymentService.get_cafe_gateway_status(cafe.cafe_id)}, 200
+
+
 @customer_bp.get("/payments/razorpay/status")
 def get_razorpay_gateway_status():
-    """Public check returning whether Razorpay Checkout is configured and ready."""
-    return {"gateway": PaymentService.get_gateway_status()}, 200
+    """Per-cafe status when ?cafe_id= is supplied; never falls back to platform keys."""
+    cafe_id = parse_optional_int(request.args.get("cafe_id"), "cafe_id")
+    if cafe_id is not None:
+        cafe = _get_active_cafe(cafe_id)
+        return {"gateway": PaymentService.get_cafe_gateway_status(cafe.cafe_id)}, 200
+    return {
+        "gateway": {
+            "provider": "razorpay",
+            "configured": False,
+            "mock_mode": bool(current_app.config.get("RAZORPAY_MOCK_MODE", False)),
+            "live_checkout_ready": False,
+            "environment": "unconfigured",
+            "per_cafe_required": True,
+        }
+    }, 200
 
 
 @customer_bp.post("/cafes/<int:cafe_id>/payments/razorpay/order")
 def create_razorpay_order(cafe_id: int):
-    """Create a Razorpay gateway order for an existing cafe order."""
+    """Create a Razorpay gateway order for an existing cafe order using that cafe's keys."""
     cafe = _get_active_cafe(cafe_id)
     payload = payment_create_order_schema.load(get_json_body())
     order = get_cafe_order(cafe.cafe_id, payload["order_id"])
@@ -307,7 +341,7 @@ def create_razorpay_order(cafe_id: int):
 
 @customer_bp.post("/cafes/<int:cafe_id>/payments/razorpay/verify")
 def verify_razorpay_payment(cafe_id: int):
-    """Verify Razorpay payment signature and mark order paid."""
+    """Verify Razorpay payment signature against that cafe's key secret and mark order paid."""
     cafe = _get_active_cafe(cafe_id)
     payload = payment_verify_schema.load(get_json_body())
     order = get_cafe_order(cafe.cafe_id, payload["order_id"])
@@ -359,10 +393,11 @@ def subscribe_customer_order_push(order_id: int):
     return {"subscribed": True, "subscription": sub.to_dict()}, 201
 
 
-@customer_bp.post("/payments/razorpay/webhook")
-def razorpay_webhook():
-    """Handle signed Razorpay webhook events (payment.captured, order.paid, payment.failed)."""
-    result = PaymentService.handle_webhook(
+@customer_bp.post("/payments/razorpay/webhook/<int:cafe_id>")
+def razorpay_cafe_webhook(cafe_id: int):
+    """Handle signed Razorpay webhook events strictly for a single cafe using its own webhook secret."""
+    result = PaymentService.handle_cafe_webhook(
+        cafe_id,
         request.get_data(),
         request.headers.get("X-Razorpay-Signature"),
     )

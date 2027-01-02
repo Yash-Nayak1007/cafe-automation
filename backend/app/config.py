@@ -63,6 +63,7 @@ class BaseConfig:
     RAZORPAY_KEY_SECRET = os.getenv("RAZORPAY_KEY_SECRET", "")
     RAZORPAY_MOCK_MODE = _parse_bool(os.getenv("RAZORPAY_MOCK_MODE"), default=False)
     RAZORPAY_WEBHOOK_SECRET = os.getenv("RAZORPAY_WEBHOOK_SECRET", "")
+    PAYMENT_ENCRYPTION_KEY = os.getenv("PAYMENT_ENCRYPTION_KEY", "")
     VAPID_PUBLIC_KEY = os.getenv("VAPID_PUBLIC_KEY", "")
     VAPID_PRIVATE_KEY = os.getenv("VAPID_PRIVATE_KEY", "")
     VAPID_SUBJECT = os.getenv("VAPID_SUBJECT", "mailto:support@cafe-automation.local")
@@ -87,6 +88,9 @@ class TestingConfig(BaseConfig):
     RAZORPAY_KEY_ID = os.getenv("RAZORPAY_KEY_ID", "rzp_test_demo_key_id")
     RAZORPAY_KEY_SECRET = os.getenv("RAZORPAY_KEY_SECRET", "rzp_test_demo_key_secret")
     RAZORPAY_MOCK_MODE = True
+    PAYMENT_ENCRYPTION_KEY = os.getenv(
+        "PAYMENT_ENCRYPTION_KEY", "dGVzdC1wYXltZW50LWVuY3J5cHRpb24ta2V5LTAwMzI="
+    )
 
 
 class ProductionConfig(BaseConfig):

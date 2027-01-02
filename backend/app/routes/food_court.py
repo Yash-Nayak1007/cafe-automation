@@ -11,9 +11,6 @@ from app.schemas.food_court_schema import (
     FoodCourtOrderCancelSchema,
     FoodCourtOrderCreateSchema,
     FoodCourtOrderPaymentUpdateSchema,
-    FoodCourtPaymentCreateSchema,
-    FoodCourtPaymentFailedSchema,
-    FoodCourtPaymentVerifySchema,
     FoodCourtQuoteSchema,
     FoodCourtStallAssignSchema,
     FoodCourtStallUpdateSchema,
@@ -30,16 +27,14 @@ from app.services.food_court_service import (
     build_food_court_reports,
     calculate_food_court_quote,
     cancel_food_court_sub_orders,
-    create_food_court_gateway_order,
     get_active_food_court,
     get_food_court_menu_data,
     get_food_court_order,
     get_food_court_stalls,
-    mark_food_court_payment_failed,
     place_food_court_order,
     reports_to_csv,
-    verify_food_court_payment,
 )
+from app.services.order_service import switch_order_to_counter
 from app.services.payment_service import PaymentService
 from app.services.qr_service import build_stall_qr_url, generate_qr_png_bytes
 from app.utils.decorators import role_required
@@ -60,9 +55,6 @@ fc_stall_update_schema = FoodCourtStallUpdateSchema()
 fc_quote_schema = FoodCourtQuoteSchema()
 fc_order_create_schema = FoodCourtOrderCreateSchema()
 fc_order_cancel_schema = FoodCourtOrderCancelSchema()
-fc_payment_create_schema = FoodCourtPaymentCreateSchema()
-fc_payment_verify_schema = FoodCourtPaymentVerifySchema()
-fc_payment_failed_schema = FoodCourtPaymentFailedSchema()
 fc_payment_update_schema = FoodCourtOrderPaymentUpdateSchema()
 fc_table_create_schema = CafeTableCreateSchema()
 fc_table_update_schema = CafeTableUpdateSchema()
@@ -184,41 +176,31 @@ def create_food_court_order(food_court_id: int):
 
 @food_court_bp.get("/payments/razorpay/status")
 def get_food_court_razorpay_status():
-    return {"gateway": PaymentService.get_gateway_status()}, 200
+    cafe_id = parse_optional_int(request.args.get("cafe_id"), "cafe_id")
+    if cafe_id is not None:
+        return {"gateway": PaymentService.get_cafe_gateway_status(cafe_id)}, 200
+    return {
+        "gateway": {
+            "provider": "razorpay",
+            "configured": False,
+            "mock_mode": bool(current_app.config.get("RAZORPAY_MOCK_MODE", False)),
+            "live_checkout_ready": False,
+            "environment": "unconfigured",
+            "per_stall_required": True,
+        }
+    }, 200
 
 
-@food_court_bp.post("/<int:food_court_id>/payments/razorpay/order")
-def create_food_court_razorpay_order(food_court_id: int):
-    fc = get_active_food_court(food_court_id)
-    payload = fc_payment_create_schema.load(get_json_body())
-    fc_order = get_food_court_order(fc.food_court_id, payload["fc_order_id"])
-    payment_data = create_food_court_gateway_order(fc, fc_order)
-    return {"payment": payment_data}, 201
-
-
-@food_court_bp.post("/<int:food_court_id>/payments/razorpay/verify")
-def verify_food_court_razorpay_payment(food_court_id: int):
-    fc = get_active_food_court(food_court_id)
-    payload = fc_payment_verify_schema.load(get_json_body())
-    fc_order = get_food_court_order(fc.food_court_id, payload["fc_order_id"])
-    updated = verify_food_court_payment(
-        fc_order,
-        razorpay_order_id=payload["razorpay_order_id"],
-        razorpay_payment_id=payload["razorpay_payment_id"],
-        razorpay_signature=payload["razorpay_signature"],
-    )
-    return {"food_court_order": updated.to_dict(include_sub_orders=True, include_pickup_code=True)}, 200
-
-
-@food_court_bp.post("/<int:food_court_id>/payments/razorpay/failed")
-def record_food_court_razorpay_failure(food_court_id: int):
-    fc = get_active_food_court(food_court_id)
-    payload = fc_payment_failed_schema.load(get_json_body())
-    fc_order = get_food_court_order(fc.food_court_id, payload["fc_order_id"])
-    updated = mark_food_court_payment_failed(
-        fc_order, razorpay_order_id=payload.get("razorpay_order_id")
-    )
-    return {"food_court_order": updated.to_dict(include_sub_orders=True, include_pickup_code=True)}, 200
+@food_court_bp.post("/<int:food_court_id>/orders/<int:fc_order_id>/stalls/<int:order_id>/switch-to-counter")
+def switch_food_court_stall_order_to_counter(food_court_id: int, fc_order_id: int, order_id: int):
+    get_active_food_court(food_court_id)
+    fc_order = get_food_court_order(food_court_id, fc_order_id)
+    target = next((s for s in fc_order.sub_orders if s.order_id == order_id), None)
+    if target is None:
+        raise NotFoundError("Stall sub-order not found in this food court order")
+    switch_order_to_counter(target)
+    updated_fc = get_food_court_order(food_court_id, fc_order_id)
+    return {"food_court_order": updated_fc.to_dict(include_sub_orders=True, include_pickup_code=True)}, 200
 
 
 @food_court_bp.get("/<int:food_court_id>/orders")

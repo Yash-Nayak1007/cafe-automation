@@ -1,6 +1,5 @@
 import csv
 import io
-import uuid
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
@@ -15,8 +14,11 @@ from app.models.food_court import FoodCourt, FoodCourtOrder
 from app.models.menu_item import MenuItem
 from app.models.order import Order, OrderItem
 from app.services.notification_service import cleanup_order_push_subscriptions
-from app.services.order_service import build_order_from_quote, sync_food_court_order_status
-from app.services.payment_service import PaymentService
+from app.services.order_service import (
+    build_order_from_quote,
+    sync_food_court_order_payment_status,
+    sync_food_court_order_status,
+)
 from app.services.pricing_service import calculate_order_quote, ensure_cafe_orderable
 from app.utils.error_handlers import BadRequestError, ConflictError, NotFoundError
 from app.utils.helpers import quantize_money
@@ -137,6 +139,7 @@ def get_food_court_menu_data(
                 "online_incentive_cap": float(stall.online_incentive_cap)
                 if stall.online_incentive_cap is not None
                 else None,
+                "online_payment_available": stall.online_payment_available,
                 "categories": cat_list,
             }
         )
@@ -161,11 +164,12 @@ def _resolve_and_quote_stalls(
         if not cafe.is_open:
             raise BadRequestError(f"Stall '{cafe.name}' is currently closed")
 
+        stall_mode = entry.get("payment_mode") or payment_mode
         quote = calculate_order_quote(
             cafe=cafe,
             items_payload=entry["items"],
             discount_code=entry.get("discount_code"),
-            payment_mode=payment_mode,
+            payment_mode=stall_mode,
         )
         results.append((cafe, quote))
     return results
@@ -199,6 +203,7 @@ def calculate_food_court_quote(
         q_dict = quote.to_dict()
         q_dict["cafe_name"] = cafe.name
         q_dict["cuisine"] = cafe.cuisine
+        q_dict["online_payment_available"] = cafe.online_payment_available
         stall_quotes.append(q_dict)
 
     online_savings = quantize_money(max(Decimal("0.00"), counter_total - online_total))
@@ -224,10 +229,20 @@ def place_food_court_order(food_court: FoodCourt, payload: dict) -> FoodCourtOrd
 
     computed = _resolve_and_quote_stalls(food_court, payload["stalls"], payment_mode=req_mode)
 
+    for cafe, quote in computed:
+        if quote.payment_mode == "online" and not cafe.online_payment_available:
+            raise BadRequestError(
+                f"Online payment is not configured for stall '{cafe.name}'. Please choose Pay at Counter for this stall."
+            )
+
     subtotal = sum((q.subtotal for _, q in computed), Decimal("0.00"))
     discount_amount = sum((q.discount_amount for _, q in computed), Decimal("0.00"))
     tax = sum((q.tax for _, q in computed), Decimal("0.00"))
     total = sum((q.total for _, q in computed), Decimal("0.00"))
+    modes = {q.payment_mode for _, q in computed}
+    fc_pay_method = (
+        "razorpay" if modes == {"online"} else ("counter" if modes == {"counter"} else "mixed")
+    )
 
     fc_order = FoodCourtOrder(
         food_court_id=food_court.food_court_id,
@@ -239,21 +254,22 @@ def place_food_court_order(food_court: FoodCourt, payload: dict) -> FoodCourtOrd
         tax=quantize_money(tax),
         total=quantize_money(total),
         payment_status="pending",
-        payment_method=payload.get("payment_method"),
+        payment_method=fc_pay_method,
         status="pending",
     )
     db.session.add(fc_order)
     db.session.flush()
 
     for cafe, quote in computed:
+        stall_method = "razorpay" if quote.payment_mode == "online" else "counter"
         build_order_from_quote(
             cafe=cafe,
             quote=quote,
             table_no=payload.get("table_no"),
             customer_name=payload.get("customer_name"),
             customer_phone=payload.get("customer_phone"),
-            payment_method=payload.get("payment_method"),
-            payment_mode=req_mode,
+            payment_method=stall_method,
+            payment_mode=quote.payment_mode,
             fc_order_id=fc_order.fc_order_id,
         )
 
@@ -311,135 +327,12 @@ def cancel_food_court_sub_orders(
         cleanup_order_push_subscriptions(target.order_id)
 
     _recalculate_fc_order_totals(fc_order)
+    sync_food_court_order_payment_status(fc_order.fc_order_id)
     if fc_order.payment_status != "paid":
         fc_order.razorpay_order_id = None
         for sub in fc_order.sub_orders:
             if sub.status != "cancelled":
                 sub.razorpay_order_id = None
-    db.session.commit()
-    return get_food_court_order(fc_order.food_court_id, fc_order.fc_order_id)
-
-
-def create_food_court_gateway_order(food_court: FoodCourt, fc_order: FoodCourtOrder) -> dict:
-    if fc_order.status == "cancelled":
-        raise ConflictError("Cannot initiate payment for a cancelled order")
-    if fc_order.payment_status == "paid":
-        raise ConflictError("Order is already paid")
-
-    currency = "INR"
-    active_sub = next((s for s in fc_order.sub_orders if s.status != "cancelled" and s.cafe), None)
-    if active_sub and active_sub.cafe:
-        currency = (active_sub.cafe.currency or "INR").upper()
-    elif fc_order.sub_orders and fc_order.sub_orders[0].cafe:
-        currency = (fc_order.sub_orders[0].cafe.currency or "INR").upper()
-
-    key_id, rzp_order_id, amount_subunits, currency, gateway_payload = (
-        PaymentService.create_remote_or_mock_order(
-            amount_decimal=fc_order.total,
-            currency=currency,
-            receipt=f"fc_{food_court.food_court_id}_order_{fc_order.fc_order_id}",
-            notes={
-                "food_court_id": str(food_court.food_court_id),
-                "fc_order_id": str(fc_order.fc_order_id),
-            },
-            mock_order_id=f"order_fc_mock_{fc_order.fc_order_id}_{uuid.uuid4().hex[:10]}",
-        )
-    )
-
-    fc_order.razorpay_order_id = rzp_order_id
-    if fc_order.payment_status == "failed":
-        fc_order.payment_status = "pending"
-    if not fc_order.payment_method:
-        fc_order.payment_method = "razorpay"
-    for sub in fc_order.sub_orders:
-        if sub.status != "cancelled":
-            sub.razorpay_order_id = rzp_order_id
-            if sub.payment_status == "failed":
-                sub.payment_status = "pending"
-            if not sub.payment_method:
-                sub.payment_method = "razorpay"
-    db.session.commit()
-
-    return {
-        "fc_order_id": fc_order.fc_order_id,
-        "food_court_id": fc_order.food_court_id,
-        "razorpay_order_id": rzp_order_id,
-        "razorpay_key_id": key_id,
-        "amount": amount_subunits,
-        "currency": currency,
-        "gateway_order": gateway_payload,
-    }
-
-
-def verify_food_court_payment(
-    fc_order: FoodCourtOrder,
-    *,
-    razorpay_order_id: str,
-    razorpay_payment_id: str,
-    razorpay_signature: str,
-) -> FoodCourtOrder:
-    if fc_order.status == "cancelled":
-        raise ConflictError("Cannot verify payment for a cancelled order")
-
-    _, key_secret, _ = PaymentService._get_credentials()
-    if not fc_order.razorpay_order_id or fc_order.razorpay_order_id != razorpay_order_id:
-        raise BadRequestError("razorpay_order_id does not match the order's gateway order")
-
-    if fc_order.payment_status == "paid":
-        if fc_order.razorpay_payment_id == razorpay_payment_id:
-            return get_food_court_order(fc_order.food_court_id, fc_order.fc_order_id)
-        raise ConflictError("Order is already paid")
-
-    if not PaymentService.is_valid_signature(
-        razorpay_order_id, razorpay_payment_id, razorpay_signature, key_secret
-    ):
-        fc_order.payment_status = "failed"
-        for sub in fc_order.sub_orders:
-            if sub.status != "cancelled":
-                sub.payment_status = "failed"
-        db.session.commit()
-        raise BadRequestError("Invalid Razorpay payment signature")
-
-    fc_order.razorpay_order_id = razorpay_order_id
-    fc_order.razorpay_payment_id = razorpay_payment_id
-    fc_order.payment_status = "paid"
-    fc_order.payment_method = "razorpay"
-
-    for sub in fc_order.sub_orders:
-        if sub.status != "cancelled":
-            sub.razorpay_order_id = razorpay_order_id
-            sub.razorpay_payment_id = razorpay_payment_id
-            sub.payment_status = "paid"
-            sub.payment_method = "razorpay"
-            sub.payment_mode = "online"
-
-    db.session.commit()
-    return get_food_court_order(fc_order.food_court_id, fc_order.fc_order_id)
-
-
-def mark_food_court_payment_failed(
-    fc_order: FoodCourtOrder, *, razorpay_order_id: str | None = None
-) -> FoodCourtOrder:
-    if fc_order.status == "cancelled":
-        raise ConflictError("Cannot update payment for a cancelled order")
-    if fc_order.payment_status == "paid":
-        return get_food_court_order(fc_order.food_court_id, fc_order.fc_order_id)
-    if (
-        razorpay_order_id
-        and fc_order.razorpay_order_id
-        and fc_order.razorpay_order_id != razorpay_order_id
-    ):
-        raise BadRequestError("razorpay_order_id does not match the order's gateway order")
-
-    fc_order.payment_status = "failed"
-    if not fc_order.payment_method:
-        fc_order.payment_method = "razorpay"
-    for sub in fc_order.sub_orders:
-        if sub.status != "cancelled" and sub.payment_status != "paid":
-            sub.payment_status = "failed"
-            if not sub.payment_method:
-                sub.payment_method = "razorpay"
-
     db.session.commit()
     return get_food_court_order(fc_order.food_court_id, fc_order.fc_order_id)
 

@@ -4,6 +4,7 @@ import { CheckCircle2, Copy, CreditCard, Download, RefreshCw, ShoppingBag, Trend
 import toast from 'react-hot-toast'
 import { stallApi } from '../../api'
 import { Button, ErrorState, Input, Select, Skeleton, StatCard } from '../index'
+import { PaymentGatewaySettingsCard } from '../payments/PaymentGatewaySettingsCard'
 import { downloadBlob } from '../../utils/fileDownload'
 import { parseApiError } from '../../utils/apiErrors'
 import { formatCurrency } from '../../utils/formatters'
@@ -275,6 +276,14 @@ export function StallTodayTab({ stall, isOwner, onStallUpdated }) {
           </form>
         )}
       </div>
+
+      {isOwner && (
+        <PaymentGatewaySettingsCard
+          gatewayApi={stallApi}
+          cafeId={stall?.cafe_id}
+          onUpdated={() => loadToday()}
+        />
+      )}
     </div>
   )
 }

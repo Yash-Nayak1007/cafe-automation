@@ -37,6 +37,7 @@ import { ManagerQrPage } from '../pages/manager/ManagerQrPage'
 import { ManagerSettingsPage } from '../pages/manager/ManagerSettingsPage'
 import { ManagerShiftSummaryPage } from '../pages/manager/ManagerShiftSummaryPage'
 import { ManagerStaffPage } from '../pages/manager/ManagerStaffPage'
+import { OwnerBillingPage } from '../pages/owner/OwnerBillingPage'
 import { OwnerDashboardPage } from '../pages/owner/OwnerDashboardPage'
 import { OwnerDiscountsPage } from '../pages/owner/OwnerDiscountsPage'
 import { OwnerMenuPage } from '../pages/owner/OwnerMenuPage'
@@ -175,6 +176,7 @@ export function AppRoutes() {
           <Route path="discounts" element={<OwnerDiscountsPage />} />
           <Route path="qr" element={<OwnerQrPage />} />
           <Route path="staff" element={<OwnerStaffPage />} />
+          <Route path="billing" element={<OwnerBillingPage />} />
           <Route path="settings" element={<OwnerSettingsPage />} />
         </Route>
       </Route>

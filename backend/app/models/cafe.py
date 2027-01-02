@@ -121,10 +121,20 @@ class Cafe(db.Model):
         cascade="all, delete-orphan",
         order_by="SupportTicket.created_at.desc()",
     )
+    payment_gateway = db.relationship(
+        "CafePaymentGateway",
+        back_populates="cafe",
+        uselist=False,
+        cascade="all, delete-orphan",
+    )
 
     @property
     def is_stall(self) -> bool:
         return self.outlet_type == "stall" or self.food_court_id is not None
+
+    @property
+    def online_payment_available(self) -> bool:
+        return bool(self.payment_gateway and self.payment_gateway.is_ready())
 
     def to_dict(self) -> dict:
         return {
@@ -162,5 +172,6 @@ class Cafe(db.Model):
             "retention_until": self.retention_until.isoformat() if self.retention_until else None,
             "approved_at": self.approved_at.isoformat() if self.approved_at else None,
             "feature_overrides": self.feature_overrides or {},
+            "online_payment_available": self.online_payment_available,
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }

@@ -47,17 +47,24 @@ export function CustomerCheckoutPage() {
   const [placedOrder, setPlacedOrder] = useState(null)
   const [gatewayState, setGatewayState] = useState(null)
   const [gatewayLoading, setGatewayLoading] = useState(false)
+  const [switchingToCounter, setSwitchingToCounter] = useState(false)
   const [gatewayStatus, setGatewayStatus] = useState(null)
 
   useEffect(() => {
+    if (!cafeId) return undefined
     let active = true
-    paymentService.getGatewayStatus().then((status) => {
+    paymentService.getGatewayStatus(cafeId).then((status) => {
       if (active) setGatewayStatus(status)
     })
     return () => {
       active = false
     }
-  }, [])
+  }, [cafeId])
+
+  const canPayOnline = gatewayStatus
+    ? Boolean(gatewayStatus.configured)
+    : Boolean(cafe?.online_payment_available)
+  const effectivePaymentChoice = canPayOnline ? paymentChoice : 'counter'
 
   const loadQuote = useCallback(async () => {
     if (!cafeId || items.length === 0) return
@@ -73,7 +80,7 @@ export function CustomerCheckoutPage() {
           notes: entry.notes || null,
         })),
         discount_code: discountCode || null,
-        payment_mode: paymentChoice === 'razorpay' ? 'online' : 'counter',
+        payment_mode: effectivePaymentChoice === 'razorpay' ? 'online' : 'counter',
       })
       setQuote(res.quote)
     } catch (err) {
@@ -83,7 +90,7 @@ export function CustomerCheckoutPage() {
     } finally {
       setQuoteLoading(false)
     }
-  }, [cafeId, items, discountCode, paymentChoice])
+  }, [cafeId, items, discountCode, effectivePaymentChoice])
 
   useEffect(() => {
     let active = true
@@ -146,8 +153,8 @@ export function CustomerCheckoutPage() {
         customer_name: customerName.trim(),
         customer_phone: customerPhone.trim(),
         discount_code: discountCode || null,
-        payment_method: paymentChoice === 'razorpay' ? 'razorpay' : 'counter',
-        payment_mode: paymentChoice === 'razorpay' ? 'online' : 'counter',
+        payment_method: effectivePaymentChoice === 'razorpay' ? 'razorpay' : 'counter',
+        payment_mode: effectivePaymentChoice === 'razorpay' ? 'online' : 'counter',
         items: items.map((entry) => ({
           item_id: entry.item_id,
           variant_id: entry.variant_id,
@@ -162,7 +169,7 @@ export function CustomerCheckoutPage() {
       clearCart()
       toast.success(`Order #${createdOrder.order_id} placed!`)
 
-      if (paymentChoice === 'counter') {
+      if (effectivePaymentChoice === 'counter') {
         navigate(`${outletBase}/orders/${createdOrder.order_id}`, { replace: true })
       } else {
         setPlacedOrder(createdOrder)
@@ -178,6 +185,20 @@ export function CustomerCheckoutPage() {
   }
 
   const handleInitiateRazorpay = () => runRazorpayCheckout(placedOrder)
+
+  const handleSwitchToCounter = async () => {
+    if (!placedOrder) return
+    setSwitchingToCounter(true)
+    try {
+      await customerApi.switchOrderToCounter(cafeId, placedOrder.order_id)
+      toast.success('Switched to Pay at Counter — order sent to kitchen!')
+      navigate(`${outletBase}/orders/${placedOrder.order_id}`, { replace: true })
+    } catch (err) {
+      toast.error(parseApiError(err, 'Unable to switch payment mode').message)
+    } finally {
+      setSwitchingToCounter(false)
+    }
+  }
 
   if (placedOrder) {
     const isFailed = gatewayState?.status === 'failed' || placedOrder.payment_status === 'failed'
@@ -300,13 +321,15 @@ export function CustomerCheckoutPage() {
             <Button
               variant="secondary"
               size="lg"
-              onClick={() =>
-                navigate(`${outletBase}/orders/${placedOrder.order_id}`, { replace: true })
-              }
+              loading={switchingToCounter}
+              onClick={handleSwitchToCounter}
             >
-              Track Order &amp; Pay at Counter
+              Switch to Pay at Counter
             </Button>
           </div>
+          <p className="text-xs text-[var(--text-secondary)]">
+            Your order is held until online payment completes or you switch to Pay at Counter.
+          </p>
         </div>
       </div>
     )
@@ -396,60 +419,62 @@ export function CustomerCheckoutPage() {
               Choose Payment Option
             </p>
             <div className="space-y-3">
-              <button
-                type="button"
-                onClick={() => setPaymentChoice('razorpay')}
-                className={`w-full flex items-start gap-3.5 rounded-[var(--radius-card)] border-2 p-4 text-left cursor-pointer transition-all ${
-                  paymentChoice === 'razorpay'
-                    ? 'border-[var(--bb-primary)] bg-[var(--bb-primary-soft)] shadow-xs'
-                    : 'border-[var(--surface-border)] hover:border-[var(--bb-primary-border)]'
-                }`}
-              >
-                <div className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-[var(--bb-primary)] text-white shrink-0 mt-0.5">
-                  <CreditCard className="h-5 w-5" />
-                </div>
-                <div className="flex-1 space-y-1.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <p className="text-base font-bold text-[var(--text-primary)]">
-                        Pay online (UPI/Card)
-                      </p>
-                      <Badge tone="success">Recommended</Badge>
-                      {gatewayStatus?.environment === 'test' && (
-                        <Badge tone="info">Razorpay Test</Badge>
+              {canPayOnline && (
+                <button
+                  type="button"
+                  onClick={() => setPaymentChoice('razorpay')}
+                  className={`w-full flex items-start gap-3.5 rounded-[var(--radius-card)] border-2 p-4 text-left cursor-pointer transition-all ${
+                    effectivePaymentChoice === 'razorpay'
+                      ? 'border-[var(--bb-primary)] bg-[var(--bb-primary-soft)] shadow-xs'
+                      : 'border-[var(--surface-border)] hover:border-[var(--bb-primary-border)]'
+                  }`}
+                >
+                  <div className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-[var(--bb-primary)] text-white shrink-0 mt-0.5">
+                    <CreditCard className="h-5 w-5" />
+                  </div>
+                  <div className="flex-1 space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="text-base font-bold text-[var(--text-primary)]">
+                          Pay online (UPI/Card)
+                        </p>
+                        <Badge tone="success">Recommended</Badge>
+                        {gatewayStatus?.environment === 'test' && (
+                          <Badge tone="info">Razorpay Test</Badge>
+                        )}
+                      </div>
+                      {Number(quote?.online_savings) > 0 && (
+                        <Badge tone="success">
+                          Save {formatCurrency(quote.online_savings, currency)}
+                        </Badge>
                       )}
                     </div>
-                    {Number(quote?.online_savings) > 0 && (
-                      <Badge tone="success">
-                        Save {formatCurrency(quote.online_savings, currency)}
-                      </Badge>
-                    )}
+                    <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold text-[var(--bb-primary-active)]">
+                      <span className="rounded-full bg-white/80 dark:bg-black/20 px-2.5 py-0.5">
+                        Skip the counter queue
+                      </span>
+                      <span className="rounded-full bg-white/80 dark:bg-black/20 px-2.5 py-0.5">
+                        Faster pickup
+                      </span>
+                      <span className="rounded-full bg-white/80 dark:bg-black/20 px-2.5 py-0.5">
+                        Instant token
+                      </span>
+                    </div>
+                    <p className="text-xs text-[var(--text-secondary)]">
+                      UPI, Credit/Debit Cards, NetBanking &amp; Wallets via Razorpay
+                      {Number(quote?.online_savings) > 0
+                        ? ' • Instant online discount applied automatically.'
+                        : ''}
+                    </p>
                   </div>
-                  <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold text-[var(--bb-primary-active)]">
-                    <span className="rounded-full bg-white/80 dark:bg-black/20 px-2.5 py-0.5">
-                      Skip the counter queue
-                    </span>
-                    <span className="rounded-full bg-white/80 dark:bg-black/20 px-2.5 py-0.5">
-                      Faster pickup
-                    </span>
-                    <span className="rounded-full bg-white/80 dark:bg-black/20 px-2.5 py-0.5">
-                      Instant token
-                    </span>
-                  </div>
-                  <p className="text-xs text-[var(--text-secondary)]">
-                    UPI, Credit/Debit Cards, NetBanking &amp; Wallets via Razorpay
-                    {Number(quote?.online_savings) > 0
-                      ? ' • Instant online discount applied automatically.'
-                      : ''}
-                  </p>
-                </div>
-              </button>
+                </button>
+              )}
 
               <button
                 type="button"
                 onClick={() => setPaymentChoice('counter')}
                 className={`w-full flex items-start gap-3 rounded-[var(--radius-control)] border border-dashed p-3.5 text-left cursor-pointer transition-colors ${
-                  paymentChoice === 'counter'
+                  effectivePaymentChoice === 'counter'
                     ? 'border-[var(--bb-primary)] bg-[var(--bb-primary-soft)]'
                     : 'border-[var(--surface-border-strong)] opacity-85 hover:opacity-100'
                 }`}
@@ -476,7 +501,7 @@ export function CustomerCheckoutPage() {
             disabled={quoteLoading || Boolean(quoteError) || !quote}
             leftIcon={<CheckCircle2 className="h-5 w-5" />}
           >
-            {paymentChoice === 'razorpay'
+            {effectivePaymentChoice === 'razorpay'
               ? quote && Number(quote.online_savings) > 0
                 ? `Pay ${formatCurrency(quote.online_total, currency)} online and save ${formatCurrency(quote.online_savings, currency)}`
                 : `Pay ${quote ? formatCurrency(quote.total, currency) : ''} online`

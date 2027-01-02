@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   AlertCircle,
   ArrowLeft,
   CheckCircle2,
   CreditCard,
-  ShieldCheck,
   Store,
   Wallet,
 } from 'lucide-react'
@@ -21,6 +20,7 @@ import {
 } from '../../store/foodCourtCartStore'
 import { parseApiError } from '../../utils/apiErrors'
 import { formatCurrency } from '../../utils/formatters'
+import { PAYMENT_STATUS_META } from '../../utils/orderHelpers'
 
 export function FoodCourtCheckoutPage() {
   const { foodCourtId } = useParams()
@@ -51,38 +51,66 @@ export function FoodCourtCheckoutPage() {
   const [fieldErrors, setFieldErrors] = useState({})
 
   const [placedOrder, setPlacedOrder] = useState(null)
-  const [gatewayState, setGatewayState] = useState(null)
-  const [gatewayLoading, setGatewayLoading] = useState(false)
-  const [gatewayStatus, setGatewayStatus] = useState(null)
+  const [stallGatewayStates, setStallGatewayStates] = useState({})
+  const [busyStallOrderId, setBusyStallOrderId] = useState(null)
 
-  useEffect(() => {
-    let active = true
-    paymentService.getGatewayStatus().then((status) => {
-      if (active) setGatewayStatus(status)
-    })
-    return () => {
-      active = false
+  const stallMetaById = useMemo(() => {
+    const map = new Map()
+    for (const s of foodCourt?.stalls || []) {
+      map.set(Number(s.cafe_id), s)
     }
-  }, [])
+    for (const sq of quote?.stalls || []) {
+      const existing = map.get(Number(sq.cafe_id)) || {}
+      map.set(Number(sq.cafe_id), { ...existing, ...sq })
+    }
+    return map
+  }, [foodCourt, quote])
+
+  const cartStallIds = useMemo(
+    () => Array.from(new Set(items.map((i) => Number(i.cafe_id)))),
+    [items],
+  )
+
+  const onlineCapableStallIds = useMemo(
+    () =>
+      cartStallIds.filter((cid) => Boolean(stallMetaById.get(cid)?.online_payment_available)),
+    [cartStallIds, stallMetaById],
+  )
+
+  const anyOnlineAvailable = onlineCapableStallIds.length > 0
+  const effectivePaymentChoice = anyOnlineAvailable ? paymentChoice : 'counter'
+
+  const buildStallsPayloadWithModes = useCallback(() => {
+    const baseStalls = buildFcQuotePayload(items, discountCodes, stallNotes)
+    return baseStalls.map((s) => {
+      const onlineCapable = Boolean(stallMetaById.get(Number(s.cafe_id))?.online_payment_available)
+      return {
+        ...s,
+        payment_mode:
+          effectivePaymentChoice === 'razorpay' && onlineCapable ? 'online' : 'counter',
+      }
+    })
+  }, [items, discountCodes, stallNotes, stallMetaById, effectivePaymentChoice])
 
   const loadQuote = useCallback(async () => {
     if (!foodCourtId || items.length === 0) return
     setQuoteLoading(true)
     setQuoteError('')
     try {
-      const stalls = buildFcQuotePayload(items, discountCodes, stallNotes)
+      const stalls = buildStallsPayloadWithModes()
+      const allOnline = stalls.every((s) => s.payment_mode === 'online')
       const res = await foodCourtApi.quoteOrder(foodCourtId, {
         stalls,
-        payment_mode: paymentChoice === 'razorpay' ? 'online' : 'counter',
+        payment_mode: allOnline ? 'online' : 'counter',
       })
       setQuote(res.quote)
     } catch (err) {
-      setQuoteError(parseApiError(err, 'Failed to get combined food court quote').message)
+      setQuoteError(parseApiError(err, 'Failed to get food court quote').message)
       setQuote(null)
     } finally {
       setQuoteLoading(false)
     }
-  }, [foodCourtId, items, discountCodes, stallNotes, paymentChoice])
+  }, [foodCourtId, items.length, buildStallsPayloadWithModes])
 
   useEffect(() => {
     let active = true
@@ -96,29 +124,53 @@ export function FoodCourtCheckoutPage() {
 
   const currency = quote?.currency || 'INR'
 
-  const runRazorpayCheckout = async (targetFcOrder) => {
-    if (!targetFcOrder) return
-    setGatewayLoading(true)
-    const result = await paymentService.initiateFoodCourtRazorpayPayment({
-      foodCourtId,
-      fcOrder: targetFcOrder,
-      foodCourt,
+  const refreshPlacedOrder = async (fcOrderId) => {
+    const res = await foodCourtApi.getOrder(foodCourtId, fcOrderId)
+    setPlacedOrder(res.food_court_order)
+    return res.food_court_order
+  }
+
+  const handlePayStallOrder = async (subOrder) => {
+    if (!subOrder) return
+    setBusyStallOrderId(subOrder.order_id)
+    const result = await paymentService.initiateRazorpayPayment({
+      cafeId: subOrder.cafe_id,
+      order: subOrder,
+      cafe: { name: subOrder.cafe_name || `Stall #${subOrder.cafe_id}` },
     })
-    setGatewayState(result)
-    if (result.foodCourtOrder) {
-      setPlacedOrder(result.foodCourtOrder)
+    setStallGatewayStates((prev) => ({ ...prev, [subOrder.order_id]: result }))
+    setBusyStallOrderId(null)
+
+    if (placedOrder?.fc_order_id) {
+      await refreshPlacedOrder(placedOrder.fc_order_id).catch(() => null)
     }
-    setGatewayLoading(false)
 
     if (result.status === 'paid') {
-      toast.success('Single combined payment verified across all stalls!')
-      navigate(`/fc/${foodCourtId}/orders/${targetFcOrder.fc_order_id}`, { replace: true })
+      toast.success(`Payment verified for ${subOrder.cafe_name}! Sent to kitchen.`)
     } else if (result.status === 'failed') {
-      toast.error(result.reason || 'Payment failed')
+      toast.error(result.reason || `Payment failed for ${subOrder.cafe_name}`)
     } else if (result.status === 'cancelled_by_user') {
-      toast('Payment cancelled')
+      toast(`Payment cancelled for ${subOrder.cafe_name}`)
     } else if (result.reason) {
       toast.error(result.reason)
+    }
+  }
+
+  const handleSwitchStallToCounter = async (subOrder) => {
+    if (!placedOrder || !subOrder) return
+    setBusyStallOrderId(subOrder.order_id)
+    try {
+      const res = await foodCourtApi.switchStallOrderToCounter(
+        foodCourtId,
+        placedOrder.fc_order_id,
+        subOrder.order_id,
+      )
+      setPlacedOrder(res.food_court_order)
+      toast.success(`${subOrder.cafe_name} switched to Pay at Counter and sent to kitchen!`)
+    } catch (err) {
+      toast.error(parseApiError(err, 'Unable to switch payment mode').message)
+    } finally {
+      setBusyStallOrderId(null)
     }
   }
 
@@ -139,26 +191,28 @@ export function FoodCourtCheckoutPage() {
       const cleanTable = tableInput.trim() || null
       if (cleanTable) setTableNo(cleanTable)
 
-      const stalls = buildFcQuotePayload(items, discountCodes, stallNotes)
+      const stalls = buildStallsPayloadWithModes()
+      const hasOnlineStall = stalls.some((s) => s.payment_mode === 'online')
+      const allOnline = stalls.every((s) => s.payment_mode === 'online')
+
       const res = await foodCourtApi.createOrder(foodCourtId, {
         table_no: cleanTable,
         customer_name: customerName.trim(),
         customer_phone: customerPhone.trim(),
-        payment_method: paymentChoice === 'razorpay' ? 'razorpay' : 'counter',
-        payment_mode: paymentChoice === 'razorpay' ? 'online' : 'counter',
+        payment_method: allOnline ? 'razorpay' : 'counter',
+        payment_mode: allOnline ? 'online' : 'counter',
         stalls,
       })
 
       const created = res.food_court_order
       saveRecentFcOrderId(foodCourtId, created.fc_order_id)
       clearCart()
-      toast.success(`Combined Order #FC-${created.fc_order_id} placed!`)
+      toast.success(`Order #FC-${created.fc_order_id} created!`)
 
-      if (paymentChoice === 'counter') {
+      if (!hasOnlineStall) {
         navigate(`/fc/${foodCourtId}/orders/${created.fc_order_id}`, { replace: true })
       } else {
         setPlacedOrder(created)
-        await runRazorpayCheckout(created)
       }
     } catch (err) {
       const parsed = parseApiError(err, 'Unable to place food court order')
@@ -169,94 +223,120 @@ export function FoodCourtCheckoutPage() {
     }
   }
 
-  const handleInitiateRazorpay = () => runRazorpayCheckout(placedOrder)
-
   if (placedOrder) {
-    const isFailed = gatewayState?.status === 'failed' || placedOrder.payment_status === 'failed'
-    const isUnavailable =
-      gatewayState?.status === 'not_configured' || gatewayState?.status === 'mock_mode'
+    const subs = placedOrder.sub_orders || []
+    const unpaidOnlineCount = subs.filter(
+      (s) => s.payment_mode === 'online' && s.payment_status !== 'paid' && s.status !== 'cancelled',
+    ).length
 
     return (
-      <div className="mx-auto max-w-xl space-y-5">
+      <div className="mx-auto max-w-2xl space-y-5">
         <div className="rounded-[var(--radius-card)] border border-[var(--surface-border)] bg-[var(--surface-card)] p-6 space-y-5 shadow-[var(--shadow-card)]">
-          <div className="flex items-start justify-between gap-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <Badge tone="success" dot>
-                Order #FC-{placedOrder.fc_order_id} Created ({placedOrder.sub_orders?.length || 0} stalls)
+                Order #FC-{placedOrder.fc_order_id} Created ({subs.length} stall(s))
               </Badge>
-              <h1 className="mt-2 text-2xl font-bold">Single Combined Payment</h1>
+              <h1 className="mt-2 text-2xl font-bold">Pay Each Stall Directly</h1>
               <p className="text-sm text-[var(--text-secondary)]">
-                One payment settles all stalls:{' '}
-                <span className="font-bold text-[var(--text-primary)]">
-                  {formatCurrency(placedOrder.total, currency)}
-                </span>
+                Payments go directly to each stall&apos;s own Razorpay account. Unpaid online orders
+                wait until paid or switched to Pay at Counter.
               </p>
             </div>
-            <Badge tone={isFailed ? 'danger' : 'warning'}>
-              {isFailed ? 'Payment Failed' : 'Payment Pending'}
+            <Badge tone={unpaidOnlineCount === 0 ? 'success' : 'warning'}>
+              {unpaidOnlineCount === 0
+                ? 'All Online Payments Settled'
+                : `${unpaidOnlineCount} Stall Payment(s) Pending`}
             </Badge>
           </div>
 
-          {!isUnavailable && (
-            <div className="rounded-[var(--radius-control)] border border-[var(--surface-border)] bg-[var(--surface-bg)] p-4 space-y-1.5">
-              <div className="flex items-center gap-2 text-sm font-bold text-[var(--text-primary)]">
-                <ShieldCheck className="h-4 w-4 text-[#16a34a] shrink-0" />
-                Razorpay Secure Checkout
-                {gatewayStatus?.environment === 'test' && (
-                  <Badge tone="info">Test Mode</Badge>
-                )}
-              </div>
-              <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                One online transaction settles all stalls in this combined food court order.
-              </p>
-            </div>
-          )}
+          <div className="space-y-3">
+            {subs.map((sub) => {
+              const isPaid = sub.payment_status === 'paid'
+              const isCounter = sub.payment_mode === 'counter'
+              const isFailed = sub.payment_status === 'failed'
+              const subCurrency = sub.currency || currency
+              const gwState = stallGatewayStates[sub.order_id]
+              const payMeta = PAYMENT_STATUS_META[sub.payment_status] || {
+                label: sub.payment_status,
+                tone: 'neutral',
+              }
 
-          {gatewayState && (
-            <div
-              role="status"
-              className={`rounded-[var(--radius-control)] border p-4 text-sm space-y-1.5 ${
-                isFailed
-                  ? 'border-[#fecaca] bg-[#fef2f2] text-[#b91c1c] dark:border-[#7f1d1d] dark:bg-[#3b1518] dark:text-[#fca5a5]'
-                  : isUnavailable
-                    ? 'border-[#fde68a] bg-[#fefce8] text-[#b45309] dark:border-[#78350f] dark:bg-[#33240c] dark:text-[#fcd34d]'
-                    : 'border-[var(--surface-border)] bg-[var(--surface-bg)] text-[var(--text-primary)]'
-              }`}
-            >
-              <p className="font-bold">
-                {isFailed
-                  ? 'Payment Not Completed'
-                  : isUnavailable
-                    ? 'Online Gateway Unavailable'
-                    : 'Checkout Cancelled'}
-              </p>
-              <p className="text-xs">{gatewayState.reason}</p>
-              {gatewayState.payment?.razorpay_order_id && (
-                <p className="text-xs font-mono pt-1">
-                  Razorpay Order ID: {gatewayState.payment.razorpay_order_id}
-                </p>
-              )}
-            </div>
-          )}
+              return (
+                <div
+                  key={sub.order_id}
+                  className="rounded-[var(--radius-control)] border border-[var(--surface-border)] bg-[var(--surface-bg)] p-4 space-y-3"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Store className="h-4 w-4 text-[var(--bb-primary)]" />
+                        <span className="font-bold text-base">{sub.cafe_name}</span>
+                        <Badge tone="accent">{sub.token_label || `#${sub.order_id}`}</Badge>
+                        <Badge tone={payMeta.tone}>{payMeta.label}</Badge>
+                      </div>
+                      <p className="text-xs text-[var(--text-secondary)] mt-1">
+                        {isPaid
+                          ? 'Paid online • Sent to stall kitchen'
+                          : isCounter
+                            ? 'Pay at counter selected • Sent to stall kitchen'
+                            : 'Waiting for online payment — not sent to kitchen yet'}
+                      </p>
+                    </div>
+                    <span className="font-bold text-base tabular-nums">
+                      {formatCurrency(sub.total, subCurrency)}
+                    </span>
+                  </div>
 
-          <div className="flex flex-col sm:flex-row gap-3 pt-2">
+                  {gwState && gwState.status !== 'paid' && (
+                    <p className="text-xs text-[#b45309] dark:text-[#fcd34d]">{gwState.reason}</p>
+                  )}
+
+                  {!isPaid && !isCounter && sub.status !== 'cancelled' && (
+                    <div className="flex flex-wrap gap-2">
+                      {sub.online_payment_available && (
+                        <Button
+                          size="sm"
+                          loading={busyStallOrderId === sub.order_id}
+                          onClick={() => handlePayStallOrder(sub)}
+                          leftIcon={<CreditCard className="h-4 w-4" />}
+                        >
+                          {isFailed
+                            ? `Retry ${sub.cafe_name} (${formatCurrency(sub.total, subCurrency)})`
+                            : `Pay ${formatCurrency(sub.total, subCurrency)} to ${sub.cafe_name}`}
+                        </Button>
+                      )}
+                      {sub.status === 'pending' && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          loading={busyStallOrderId === sub.order_id}
+                          onClick={() => handleSwitchStallToCounter(sub)}
+                        >
+                          Switch to Pay at Counter
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+
+          <div className="flex flex-wrap justify-between items-center gap-3 pt-2 border-t border-[var(--surface-border)]">
+            <div className="text-sm">
+              <span className="text-[var(--text-secondary)]">Grand Total: </span>
+              <strong className="text-base tabular-nums">
+                {formatCurrency(placedOrder.total, currency)}
+              </strong>
+            </div>
             <Button
-              size="lg"
-              className="flex-1"
-              loading={gatewayLoading}
-              onClick={handleInitiateRazorpay}
-              leftIcon={<CreditCard className="h-4 w-4" />}
-            >
-              {isFailed ? 'Retry Combined Payment' : `Pay ${formatCurrency(placedOrder.total, currency)} Combined`}
-            </Button>
-            <Button
-              variant="secondary"
               size="lg"
               onClick={() =>
                 navigate(`/fc/${foodCourtId}/orders/${placedOrder.fc_order_id}`, { replace: true })
               }
             >
-              Track Orders & Pay at Counter
+              Track Orders
             </Button>
           </div>
         </div>
@@ -277,6 +357,10 @@ export function FoodCourtCheckoutPage() {
       />
     )
   }
+
+  const unconfiguredCartStalls = cartStallIds.filter(
+    (cid) => !stallMetaById.get(cid)?.online_payment_available,
+  )
 
   return (
     <div className="space-y-5">
@@ -299,7 +383,8 @@ export function FoodCourtCheckoutPage() {
           <div>
             <h1 className="text-xl font-bold">Food Court Checkout</h1>
             <p className="text-xs text-[var(--text-secondary)]">
-              One checkout routes your order straight to each stall&apos;s kitchen display.
+              Orders route to each stall&apos;s kitchen. Online payments go directly to each
+              stall&apos;s Razorpay account.
             </p>
           </div>
 
@@ -343,60 +428,55 @@ export function FoodCourtCheckoutPage() {
 
           <div className="space-y-3">
             <p className="text-sm font-semibold text-[var(--text-primary)]">
-              Single Payment Method (All Stalls)
+              Payment Method
             </p>
             <div className="space-y-3">
-              <button
-                type="button"
-                onClick={() => setPaymentChoice('razorpay')}
-                className={`w-full flex items-start gap-3.5 rounded-[var(--radius-card)] border-2 p-4 text-left cursor-pointer transition-all ${
-                  paymentChoice === 'razorpay'
-                    ? 'border-[var(--bb-primary)] bg-[var(--bb-primary-soft)] shadow-xs'
-                    : 'border-[var(--surface-border)] hover:border-[var(--bb-primary-border)]'
-                }`}
-              >
-                <div className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-[var(--bb-primary)] text-white shrink-0 mt-0.5">
-                  <CreditCard className="h-5 w-5" />
-                </div>
-                <div className="flex-1 space-y-1.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <p className="text-base font-bold text-[var(--text-primary)]">
-                        Pay online (UPI/Card)
-                      </p>
-                      <Badge tone="success">Recommended</Badge>
-                      {gatewayStatus?.environment === 'test' && (
-                        <Badge tone="info">Razorpay Test</Badge>
+              {anyOnlineAvailable && (
+                <button
+                  type="button"
+                  onClick={() => setPaymentChoice('razorpay')}
+                  className={`w-full flex items-start gap-3.5 rounded-[var(--radius-card)] border-2 p-4 text-left cursor-pointer transition-all ${
+                    effectivePaymentChoice === 'razorpay'
+                      ? 'border-[var(--bb-primary)] bg-[var(--bb-primary-soft)] shadow-xs'
+                      : 'border-[var(--surface-border)] hover:border-[var(--bb-primary-border)]'
+                  }`}
+                >
+                  <div className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-[var(--bb-primary)] text-white shrink-0 mt-0.5">
+                    <CreditCard className="h-5 w-5" />
+                  </div>
+                  <div className="flex-1 space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="text-base font-bold text-[var(--text-primary)]">
+                          Pay online (per stall)
+                        </p>
+                        <Badge tone="success">Recommended</Badge>
+                      </div>
+                      {Number(quote?.online_savings) > 0 && (
+                        <Badge tone="success">
+                          Save {formatCurrency(quote.online_savings, currency)}
+                        </Badge>
                       )}
                     </div>
-                    {Number(quote?.online_savings) > 0 && (
-                      <Badge tone="success">
-                        Save {formatCurrency(quote.online_savings, currency)}
-                      </Badge>
+                    <p className="text-xs text-[var(--text-secondary)]">
+                      Complete one Razorpay payment per stall directly to each stall&apos;s own
+                      account.
+                    </p>
+                    {unconfiguredCartStalls.length > 0 && (
+                      <p className="text-[11px] font-semibold text-[#b45309] dark:text-[#fcd34d]">
+                        Note: {unconfiguredCartStalls.length} stall(s) in your cart only accept Pay
+                        at Counter and will be set to Pay at Counter automatically.
+                      </p>
                     )}
                   </div>
-                  <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold text-[var(--bb-primary-active)]">
-                    <span className="rounded-full bg-white/80 dark:bg-black/20 px-2.5 py-0.5">
-                      Skip the counter queue
-                    </span>
-                    <span className="rounded-full bg-white/80 dark:bg-black/20 px-2.5 py-0.5">
-                      Faster pickup
-                    </span>
-                    <span className="rounded-full bg-white/80 dark:bg-black/20 px-2.5 py-0.5">
-                      Instant token
-                    </span>
-                  </div>
-                  <p className="text-xs text-[var(--text-secondary)]">
-                    One checkout across all stalls
-                  </p>
-                </div>
-              </button>
+                </button>
+              )}
 
               <button
                 type="button"
                 onClick={() => setPaymentChoice('counter')}
                 className={`w-full flex items-start gap-3 rounded-[var(--radius-control)] border border-dashed p-3.5 text-left cursor-pointer transition-colors ${
-                  paymentChoice === 'counter'
+                  effectivePaymentChoice === 'counter'
                     ? 'border-[var(--bb-primary)] bg-[var(--bb-primary-soft)]'
                     : 'border-[var(--surface-border-strong)] opacity-85 hover:opacity-100'
                 }`}
@@ -405,7 +485,7 @@ export function FoodCourtCheckoutPage() {
                 <div>
                   <p className="text-sm font-semibold">Pay at counter</p>
                   <p className="text-xs text-[var(--text-secondary)]">
-                    Pay when you collect
+                    Pay at each stall counter when you collect
                   </p>
                 </div>
               </button>
@@ -416,15 +496,13 @@ export function FoodCourtCheckoutPage() {
             type="submit"
             size="lg"
             className="w-full"
-            loading={submitting || gatewayLoading}
+            loading={submitting}
             disabled={quoteLoading || Boolean(quoteError) || !quote}
             leftIcon={<CheckCircle2 className="h-5 w-5" />}
           >
-            {paymentChoice === 'razorpay'
-              ? quote && Number(quote.online_savings) > 0
-                ? `Pay ${formatCurrency(quote.online_total, currency)} online and save ${formatCurrency(quote.online_savings, currency)}`
-                : `Pay ${quote ? formatCurrency(quote.total, currency) : ''} online`
-              : `Place Combined Order (Pay at Counter • ${quote ? formatCurrency(quote.total, currency) : ''})`}
+            {effectivePaymentChoice === 'razorpay'
+              ? `Continue to Per-Stall Payment (${quote ? formatCurrency(quote.total, currency) : ''})`
+              : `Place Order (Pay at Counter • ${quote ? formatCurrency(quote.total, currency) : ''})`}
           </Button>
         </form>
 
@@ -453,7 +531,12 @@ export function FoodCourtCheckoutPage() {
                       <Store className="h-3.5 w-3.5 text-[var(--bb-primary)]" />
                       {stallQ.cafe_name}
                     </span>
-                    <span>{formatCurrency(stallQ.total, stallQ.currency || currency)}</span>
+                    <div className="flex items-center gap-1.5">
+                      <Badge tone={stallQ.online_payment_available ? 'info' : 'neutral'}>
+                        {stallQ.payment_mode === 'online' ? 'Online' : 'Counter'}
+                      </Badge>
+                      <span>{formatCurrency(stallQ.total, stallQ.currency || currency)}</span>
+                    </div>
                   </div>
                   <ul className="space-y-1 text-xs text-[var(--text-secondary)]">
                     {(stallQ.items || []).map((line, idx) => (
@@ -473,7 +556,7 @@ export function FoodCourtCheckoutPage() {
 
               <div className="border-t border-[var(--surface-border)] pt-3 space-y-1.5 text-sm">
                 <div className="flex justify-between text-[var(--text-secondary)]">
-                  <span>Combined Subtotal</span>
+                  <span>Subtotal</span>
                   <span>{formatCurrency(quote.subtotal, currency)}</span>
                 </div>
                 {Number(quote.discount_amount) > 0 && (
@@ -482,8 +565,14 @@ export function FoodCourtCheckoutPage() {
                     <span>-{formatCurrency(quote.discount_amount, currency)}</span>
                   </div>
                 )}
+                {Number(quote.online_discount_amount) > 0 && (
+                  <div className="flex justify-between text-[#16a34a] font-semibold">
+                    <span>Online Pay Discount</span>
+                    <span>-{formatCurrency(quote.online_discount_amount, currency)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between text-[var(--text-secondary)]">
-                  <span>Combined Tax</span>
+                  <span>Tax</span>
                   <span>{formatCurrency(quote.tax, currency)}</span>
                 </div>
                 <div className="flex justify-between border-t border-[var(--surface-border)] pt-2.5 text-base font-bold">
@@ -503,4 +592,3 @@ export function FoodCourtCheckoutPage() {
     </div>
   )
 }
-

@@ -19,7 +19,8 @@ from app.services.notification_service import (
     notify_order_ready,
 )
 from app.services.pricing_service import ComputedOrderQuote, calculate_order_quote
-from app.utils.error_handlers import APIError, ConflictError, NotFoundError
+from app.utils.error_handlers import APIError, BadRequestError, ConflictError, NotFoundError
+from app.utils.helpers import quantize_money
 
 ALLOWED_STATUS_TRANSITIONS = {
     "pending": {"preparing", "cancelled"},
@@ -116,6 +117,49 @@ def sync_food_court_order_status(fc_order_id: int | None) -> None:
     if fc_order is None:
         return
     sub_orders = Order.query.filter_by(fc_order_id=fc_order_id).all()
+    fc_order.status = FoodCourtOrder.derive_status_from_orders(sub_orders)
+
+
+def sync_food_court_order_payment_status(fc_order_id: int | None) -> None:
+    """Recompute and persist parent FoodCourtOrder.payment_status and totals from sub-orders."""
+    if not fc_order_id:
+        return
+    fc_order = FoodCourtOrder.query.filter_by(fc_order_id=fc_order_id).first()
+    if fc_order is None:
+        return
+    sub_orders = Order.query.filter_by(fc_order_id=fc_order_id).all()
+    active = [o for o in sub_orders if o.status != "cancelled"]
+    target_set = active or sub_orders
+    if target_set:
+        statuses = [o.payment_status for o in target_set]
+        if all(s == "paid" for s in statuses):
+            fc_order.payment_status = "paid"
+        elif all(s == "failed" for s in statuses):
+            fc_order.payment_status = "failed"
+        else:
+            fc_order.payment_status = "pending"
+
+        modes = {o.payment_mode for o in target_set}
+        if modes == {"online"}:
+            fc_order.payment_method = "razorpay"
+        elif modes == {"counter"}:
+            fc_order.payment_method = "counter"
+        else:
+            fc_order.payment_method = "mixed"
+
+    if active:
+        fc_order.subtotal = quantize_money(
+            sum((Decimal(str(o.subtotal)) for o in active), Decimal("0.00"))
+        )
+        fc_order.discount_amount = quantize_money(
+            sum((Decimal(str(o.discount_amount)) for o in active), Decimal("0.00"))
+        )
+        fc_order.tax = quantize_money(
+            sum((Decimal(str(o.tax)) for o in active), Decimal("0.00"))
+        )
+        fc_order.total = quantize_money(
+            sum((Decimal(str(o.total)) for o in active), Decimal("0.00"))
+        )
     fc_order.status = FoodCourtOrder.derive_status_from_orders(sub_orders)
 
 
@@ -243,6 +287,10 @@ def place_order(cafe: Cafe, payload: dict) -> Order:
     payment_mode = _resolve_payment_mode(
         payload.get("payment_mode"), payload.get("payment_method")
     )
+    if payment_mode == "online" and not cafe.online_payment_available:
+        raise BadRequestError(
+            "Online payment is not enabled or verified for this cafe. Please choose Pay at Counter."
+        )
     quote = calculate_order_quote(
         cafe=cafe,
         items_payload=payload["items"],
@@ -277,6 +325,15 @@ def transition_order_status(order: Order, new_status: str) -> Order:
             f"Cannot transition order from '{order.status}' to '{new_status}'"
         )
 
+    if (
+        new_status in ("preparing", "ready", "served")
+        and order.payment_mode == "online"
+        and order.payment_status != "paid"
+    ):
+        raise ConflictError(
+            "Unpaid online orders cannot be sent to the kitchen until paid or switched to Pay at Counter"
+        )
+
     now = _utcnow()
     order.status = new_status
     if new_status == "ready" and order.ready_at is None:
@@ -291,6 +348,43 @@ def transition_order_status(order: Order, new_status: str) -> Order:
     if new_status == "ready":
         notify_order_ready(order)
     return order
+
+
+def switch_order_to_counter(order: Order) -> Order:
+    """Convert an unpaid pending online order to Pay at Counter, removing any online discount."""
+    if order.status != "pending":
+        raise ConflictError(
+            f"Cannot switch payment mode while order status is '{order.status}'"
+        )
+    if order.payment_status == "paid":
+        raise ConflictError("Order is already paid")
+    if order.payment_status == "refunded":
+        raise ConflictError("Cannot switch a refunded order to Pay at Counter")
+
+    cafe = order.cafe or Cafe.query.filter_by(cafe_id=order.cafe_id).first()
+    tax_percent = quantize_money(cafe.tax_percent or 0) if cafe else Decimal("0.00")
+    base_after_promo = quantize_money(
+        max(
+            Decimal("0.00"),
+            Decimal(str(order.subtotal or 0)) - Decimal(str(order.discount_amount or 0)),
+        )
+    )
+    counter_tax = quantize_money(base_after_promo * tax_percent / Decimal("100"))
+    counter_total = quantize_money(base_after_promo + counter_tax)
+
+    order.online_discount_amount = Decimal("0.00")
+    order.tax = counter_tax
+    order.total = counter_total
+    order.payment_mode = "counter"
+    order.payment_method = "counter"
+    order.payment_status = "pending"
+    order.razorpay_order_id = None
+
+    if order.fc_order_id:
+        sync_food_court_order_payment_status(order.fc_order_id)
+
+    db.session.commit()
+    return get_cafe_order(order.cafe_id, order.order_id)
 
 
 def cancel_order(order: Order, customer_only: bool = False) -> Order:
@@ -309,6 +403,8 @@ def cancel_order(order: Order, customer_only: bool = False) -> Order:
     order.status = "cancelled"
     cleanup_order_push_subscriptions(order.order_id)
     sync_food_court_order_status(order.fc_order_id)
+    if order.fc_order_id:
+        sync_food_court_order_payment_status(order.fc_order_id)
     db.session.commit()
     return order
 

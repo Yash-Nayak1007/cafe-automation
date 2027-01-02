@@ -2,7 +2,7 @@ from marshmallow import Schema, fields, pre_load, validate
 
 
 VALID_ORDER_STATUSES = ("pending", "preparing", "ready", "served", "cancelled")
-VALID_PAYMENT_STATUSES = ("pending", "paid", "failed")
+VALID_PAYMENT_STATUSES = ("pending", "paid", "failed", "refunded")
 
 
 class OrderItemInputSchema(Schema):
